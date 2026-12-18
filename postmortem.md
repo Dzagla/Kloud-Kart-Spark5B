@@ -19,15 +19,15 @@
 
 ## Detection
 
-- **How detected:** Immediate container exit observed from `docker compose kill spark` / `docker compose ps`, plus `pipeline.py alert` detecting unprocessed files aging past 30s if the stream stays down.
-- **Detection time:** ~1 second for direct process exit (or `<= 10 seconds` under automated `alert --interval-seconds 10` polling once pending files age past threshold).
+- **How detected:** Immediate container exit observed via `docker compose ps` during the kill test. Under unattended operation, `pipeline.py alert --interval-seconds 10` detects a stalled or stopped stream once pending files age past the `30s` freshness threshold—giving a worst-case automated detection time of **~40 seconds** (`30s` threshold + `10s` polling interval).
+- **Detection time:** ~1 second in the drill (or up to ~40 seconds under unattended 10s polling).
 - **Time to recover:** ~26 seconds from `SIGKILL` (`08:42:49Z`) to full backlog reconciliation (`08:43:15Z`).
 
 ## What was actually in flight when killed
 
-- Immediately before `docker compose kill spark`, the pre-kill SQL poll showed batches `0–5` (`955` rows). During the ~1s between that poll and `SIGKILL`, Spark committed batches `6–8` (`+355` rows -> `1,310` total) and wrote both `offsets/6..8` and `commits/6..8`.
-- Any unpicked files (`17..41` already written to `/opt/kloudkart/landing` before the container died) had no offset file written yet. Because `SIGKILL` terminated the container before batch 9 started—or would have rolled back an uncommitted PostgreSQL transaction (`with conn.transaction():`) if killed mid-write—`processed_batches` remained clean at `0..8`.
-- On restart with the preserved checkpoint, Spark read `offsets/8` + `commits/8` and picked up the remaining files as batches `9–11` under the same `run_id=6ce228ff554b`, reconciling to `2,985` raw and scoreboard events with zero gaps and zero duplicates.
+- Immediately before `docker compose kill spark`, the pre-kill SQL query showed batches `0–5` (`955` rows). During the ~1s between that query and `SIGKILL` (`08:42:49Z`), Spark completed and committed batches `6–8` (`+355` rows -> `1,310` total) and wrote both `offsets/6..8` and `commits/6..8`.
+- Thus, the `SIGKILL` landed **between committed batch 8 and unstarted batch 9**, not mid-transaction (all 9 batches in `processed_batches` matched `offsets/0..8` and `commits/0..8` on disk). Note: proving mid-transaction rollback specifically would require killing Spark mid-write on a larger batch and observing an `offsets/N` entry with no `commits/N` and no `processed_batches` row.
+- Files `17–41` (already written to `/opt/kloudkart/landing` before the kill) were waiting in the queue with no offset recorded yet. On restart with the preserved checkpoint, Spark resumed from `commits/8` and ingested the remaining files as batches `9–11` under the same `run_id=6ce228ff554b`, reconciling to `2,985` raw and scoreboard events with zero loss and zero duplicates.
 
 ## Impact on Nana's numbers
 
@@ -50,5 +50,5 @@
 | Action | Owner | Target Date |
 |---|---|---|
 | Enforce `.stream.lock` (`fcntl.flock`) check before `SparkSession` startup to block concurrent streams | Streaming engineer | 2026-12-18 (Done) |
-| Run `pipeline.py alert --interval-seconds 10` from an external host scheduler (systemd/cron) rather than inside the Spark container | Operations lead | 2026-12-22 |
+| Run `pipeline.py alert --interval-seconds 10` from an external host scheduler (systemd/cron) rather than inside the Spark container (currently still runs inside `spark`) | Operations lead | 2026-12-22 (Open) |
 | Archive processed landing CSVs older than 24h to keep directory listings bounded | Operations lead | 2026-12-24 |

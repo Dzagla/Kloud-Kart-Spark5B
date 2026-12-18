@@ -44,11 +44,12 @@ Every step from 30/s through 4,000/s completed `RECONCILIATION OK` (`115,796` di
 
 ### Freshness alert fire and clear proof
 
-Evidence: `results/20261217_alert_fire_clear.txt` (Mailpit UI/API confirmed 2 delivered emails):
+Evidence: `results/20261218_alert_fire_clear.txt` (Mailpit UI/API confirmed 2 delivered emails):
 
-- `2026-12-17T16:40:45Z`: **FIRING** — `landed_to_queryable=46.312s` (`pending_files=5`, `oldest_pending=46.312s`) -> `[FIRING]` email sent to `ops-oncall@kloudkart.local`.
-- `2026-12-17T16:40:51Z`: **BREACH (suppressed)** — `landed_to_queryable=52.944s` -> no duplicate email sent.
-- `2026-12-17T16:41:33Z`: **CLEAR** — `landed_to_queryable=7.395s` (`pending_files=0`) -> `[CLEAR]` email sent and reconciliation returned `RECONCILIATION OK` (`543` raw events, `14` quarantined).
+- `2026-12-18T09:40:18Z`: **WARNING** — `landed_to_queryable=22.873s` (`pending_files=4`, `warning=20.0s`) -> logged warning, no email fired.
+- `2026-12-18T09:40:30Z`: **FIRING** — `landed_to_queryable=35.575s` (`pending_files=4`, `threshold=30.0s`) -> `[FIRING]` email sent to `ops-oncall@kloudkart.local`.
+- `2026-12-18T09:40:37Z`: **BREACH (suppressed)** — `landed_to_queryable=42.313s` -> no duplicate email sent.
+- `2026-12-18T09:40:59Z`: **CLEAR** — `landed_to_queryable=0.658s` (`pending_files=0`) -> `[CLEAR]` email sent and reconciliation returned `RECONCILIATION OK` (`339` raw events, `10` quarantined).
 
 ## Before / after
 

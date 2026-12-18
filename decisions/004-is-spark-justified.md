@@ -10,7 +10,7 @@ The normal 10-minute capture delivered 15,639 data rows (~26 events/s). Expected
 
 ## Decision
 
-**No — Spark is NOT justified at Kloud Kart's current (~26 events/s), tripled (~78/s), or 6x flash-sale (~156/s) volume.** In this architecture, Spark is acting as a heavyweight file watcher with a checkpoint: `process_stream_batch` calls `.collect()` onto the driver and parses every row in single-process Python, so Spark's distributed engine is unused (and extra Spark workers would not speed up parsing or database writes). A single continuous Python file watcher executing the exact same idempotent PostgreSQL transaction is the right-sized production choice until sustained volume crosses **500 events/s** (with a rewrite off driver `.collect()` if distributed scaling is needed above that).
+**No — Spark is NOT justified at Kloud Kart's current (~26 events/s), tripled (~78/s), or 6x flash-sale (~156/s) volume.** In this architecture, Spark is acting as a heavyweight file watcher with a checkpoint: `process_stream_batch` calls `.collect()` onto the driver and parses every row in single-process Python, so Spark's distributed engine is unused (and extra Spark workers would not speed up parsing or database writes). A single continuous Python file watcher executing the exact same idempotent PostgreSQL transaction is the right-sized production choice until sustained volume crosses **~2,000 events/s** (our measured breaking-point boundary between `2,000/s` and `4,000/s`) or Kloud Kart adopts a partitioned message queue.
 
 ## Method
 
@@ -30,7 +30,7 @@ The normal 10-minute capture delivered 15,639 data rows (~26 events/s). Expected
 ### Alternative B: Continuous Python file watcher (1–2s loop) — **Recommended simpler design**
 
 - **How it would work:** A small Python daemon watches `landing/`, records processed file names/run state in PostgreSQL, and runs the exact same single-transaction `psycopg COPY` + `ON CONFLICT` SQL.
-- **Why it is attractive:** At 26–156 events/s (and even 500/s, where PostgreSQL used only `5.46%` CPU / `36.3 MiB` RAM), a plain Python watcher needs ~50–100 MiB RAM instead of Spark's ~507–761 MiB JVM/Py4J footprint and starts in <1s instead of ~12s.
+- **Why it is attractive:** At 26–156 events/s (and even 500/s, where PostgreSQL used only `5.46%` CPU / `36.3 MiB` RAM), a plain Python watcher needs an **estimated ~50–100 MiB RAM** (roughly 80–85% less than Spark's `507–761 MiB` JVM/Py4J footprint) and starts in <1s instead of ~12s.
 - **Why not used in this lab:** The lab brief required building and measuring the Spark Structured Streaming pipeline first; we did not build and benchmark a standalone Python watcher head-to-head.
 
 ### Alternative C: Spark Structured Streaming (as implemented)
@@ -56,10 +56,10 @@ All steps through **2,000 events/s** reconciled cleanly and stayed under 30s (`1
 
 ## Verdict and flip volume
 
-- **Verdict:** **Not justified** for Kloud Kart's volume (~26/s today, ~78/s in a year, ~156/s flash peak). Spark here is just a file watcher with a checkpoint; a continuous Python watcher delivers the same SQL idempotency with ~85% less RAM and instant startup.
-- **Flip point (single threshold: 500 sustained events/s):**
-  - **Below 500 events/s:** Use a lightweight Python watcher. At 30–500/s, parsing + PostgreSQL transaction time is trivial (<8% of 2 CPUs) and Spark's JVM/checkpoint overhead buys nothing.
-  - **At or above 500 events/s (or when adopting a partitioned message queue):** Re-evaluate Spark—*only if* the job is rewritten to parse inside executors (`mapPartitions`) rather than `collect()` on the driver, so multi-partition parallelism actually helps when single-process Python saturates.
+- **Verdict:** **Not justified** for Kloud Kart's volume (~26/s today, ~78/s in a year, ~156/s flash peak). Spark here is just a file watcher with a checkpoint; a continuous Python watcher delivers the same SQL idempotency with an estimated ~80–85% less RAM and instant startup.
+- **Flip point (single measured threshold: ~2,000 events/s):**
+  - **Below ~2,000 events/s:** Use a lightweight Python watcher. Our measurements show the current single-driver job stays at only `4–11%` Spark CPU up to `1,000/s` and `41%` CPU at `2,000/s` (`11.343s` worst), proving single-process parsing + PostgreSQL commits easily clear the 30s SLA well past Kloud Kart's `156/s` 6x peak without needing Spark.
+  - **Above ~2,000–4,000 events/s (where single-process parsing/file-batching hits the 30s ceiling at `48.827s` worst), or when adopting a partitioned message queue:** Switch to a distributed engine—*provided* the job is rewritten to parse inside executors (`mapPartitions`) rather than `collect()` on the driver, so multi-worker parallelism actually scales.
 
 ## Consequences
 

@@ -96,7 +96,7 @@ When it fires:
 5. Increase `--max-files-per-trigger` temporarily for backlog recovery only.
 6. Do not delete the checkpoint during a backlog recovery.
 
-Verified in `results/20261217_alert_fire_clear.txt`: fired at `46.312s`, suppressed repeat at `52.944s`, and cleared at `7.395s`.
+Verified on the current alert code in `results/20261218_alert_fire_clear.txt`: warned at `22.873s`, fired `[FIRING]` email at `35.575s`, suppressed repeat at `42.313s`, and cleared `[CLEAR]` email at `0.658s`.
 
 ## Drill 1: Job dies mid-batch
 
