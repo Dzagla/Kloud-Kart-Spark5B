@@ -1,0 +1,123 @@
+=== Alert Fire & Clear Proof (2026-12-17T16:39:57Z) ===
+Machine: Spark 2 CPUs / 4 GB, LANDING_DIR=spark_landing_v3, CHECKPOINT_DIR=spark_checkpoints_v3
+cohort   : cohort_1
+landing  : /opt/kloudkart/landing
+duration : 0.25 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_000002_20261217T163958.csv  (106 rows)
+  events_000003_20261217T164001.csv  (95 rows)
+  events_000004_20261217T164004.csv  (62 rows)
+  events_000005_20261217T164007.csv  (81 rows)
+  events_000006_20261217T164010.csv  (70 rows)
+
+5 file(s), 414 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Waiting 30s so oldest unprocessed file exceeds 30s ---
+--- Alert Check 1 (expect BREACH + ALERT FIRING + email) ---
+2026-12-17T16:40:45.025839+00:00 freshness=BREACH landed_to_queryable=46.312s (last_batch=none, pending_files=5, oldest_pending=46.312s) threshold=30.0s pending_file=events_000002_20261217T163958.csv pending_count=5 pending_age=46.312s
+ALERT FIRING: freshness exceeded target
+ALERT EMAIL SENT to ops-oncall@kloudkart.local via mailpit:1025
+--- Alert Check 2 (expect BREACH, NO duplicate firing email) ---
+2026-12-17T16:40:51.657996+00:00 freshness=BREACH landed_to_queryable=52.944s (last_batch=none, pending_files=5, oldest_pending=52.944s) threshold=30.0s pending_file=events_000002_20261217T163958.csv pending_count=5 pending_age=52.944s
+--- Starting Spark stream + live feed to recover ---
+cohort   : cohort_1
+landing  : /opt/kloudkart/landing
+duration : 0.35 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_000008_20261217T164106.csv  (106 rows)
+  events_000009_20261217T164109.csv  (95 rows)
+  events_000010_20261217T164112.csv  (62 rows)
+  events_000011_20261217T164115.csv  (81 rows)
+  events_000012_20261217T164118.csv  (70 rows)
+  events_000013_20261217T164121.csv  (87 rows)
+  events_000014_20261217T164124.csv  (53 rows)
+
+7 file(s), 554 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Alert Recovery Check 1 ---
+2026-12-17T16:41:33.910890+00:00 freshness=CLEAR landed_to_queryable=7.395s (last_batch=7.395s, pending_files=0, oldest_pending=0.000s) threshold=30.0s file=events_000014_20261217T164124.csv
+ALERT CLEAR: freshness returned to target
+CLEAR EMAIL SENT to ops-oncall@kloudkart.local via mailpit:1025
+--- Quarantine Health View Check ---
+quarantine_classes=4
+  invalid_product_id: rows=6 files=5 latest=2026-12-17 16:41:30.758576+00:00
+  invalid_quantity: rows=4 files=4 latest=2026-12-17 16:41:31.464113+00:00
+  invalid_unit_price: rows=2 files=2 latest=2026-12-17 16:41:25.563526+00:00
+  too_late: rows=2 files=2 latest=2026-12-17 16:41:27.564101+00:00
+--- Reconcile Check ---
+files=12 lines_read=980 headers=12
+valid_feed_rows=954 distinct_keys=543 duplicate_keys=411
+quarantine_feed_rows=14
+  invalid_product_id=6
+  invalid_quantity=4
+  invalid_unit_price=2
+  too_late:1140m=2
+raw_events_in_db=543
+quarantine_in_db=14
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+--- Mailpit Messages ---
+{
+  "total": 2,
+  "unread": 2,
+  "count": 2,
+  "messages_count": 2,
+  "messages_unread": 2,
+  "start": 0,
+  "tags": [],
+  "messages": [
+    {
+      "ID": "0ET1DMLVWbxJvnlkDa9XWD",
+      "MessageID": "42Mn4oMnarUrelXnaiXUcR@mailpit",
+      "Read": false,
+      "From": {
+        "Name": "",
+        "Address": "alerts@kloudkart.local"
+      },
+      "To": [
+        {
+          "Name": "",
+          "Address": "ops-oncall@kloudkart.local"
+        }
+      ],
+      "Cc": null,
+      "Bcc": null,
+      "ReplyTo": [],
+      "Subject": "[CLEAR] Kloud Kart freshness recovered (7.4s <= 30s)",
+      "Created": "2026-12-17T16:41:33.932Z",
+      "Username": "",
+      "Tags": [],
+      "Size": 671,
+      "Attachments": 0,
+      "Snippet": "Time: 2026-12-17T16:41:33.910890+00:00 Status: CLEAR Measured lag: 7.395s (threshold: 30.0s) Pending files: 0 Last committed batch: events_000014_20261217T164124.csv"
+    },
+    {
+      "ID": "77fvVEP4S0rCBPuRHaIzZI",
+      "MessageID": "1s5MiRPN33MHLqu2uNPbMM@mailpit",
+      "Read": false,
+      "From": {
+        "Name": "",
+        "Address": "alerts@kloudkart.local"
+      },
+      "To": [
+        {
+          "Name": "",
+          "Address": "ops-oncall@kloudkart.local"
+        }
+      ],
+      "Cc": null,
+      "Bcc": null,
+      "ReplyTo": [],
+      "Subject": "[FIRING] Kloud Kart freshness breach (46.3s > 30s)",
+      "Created": "2026-12-17T16:40:45.053Z",
+      "Username": "",
+      "Tags": [],
+      "Size": 766,
+      "Attachments": 0,
+      "Snippet": "Time: 2026-12-17T16:40:45.025839+00:00 Status: FIRING Measured lag: 46.312s (threshold: 30.0s) Pending files: 5 (oldest: events_000002_20261217T163958.csv, 46.312s) Last committed batch: none (n/a) Fi..."
+    }
+  ]
+}

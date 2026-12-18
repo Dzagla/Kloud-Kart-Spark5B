@@ -1,0 +1,243 @@
+=== High-Rate Stepped Load Tests (2026-12-17T17:29:49Z) ===
+Spark container: 2 CPUs / 4 GB (driver 2g), Named volumes: spark_landing_v3 / spark_checkpoints_v3
+
+==========================================
+STEP rate=4000 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_4000
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~4000 events/s
+Ctrl-C to stop.
+
+  50 batches, 3942 rows, 3,999 events/s so far
+  100 batches, 8272 rows, 4,000 events/s so far
+  150 batches, 12407 rows, 4,000 events/s so far
+  200 batches, 16545 rows, 4,000 events/s so far
+  250 batches, 20654 rows, 3,992 events/s so far
+  300 batches, 24878 rows, 4,000 events/s so far
+  350 batches, 28850 rows, 4,000 events/s so far
+  400 batches, 32651 rows, 4,000 events/s so far
+  450 batches, 36848 rows, 4,000 events/s so far
+  500 batches, 40959 rows, 3,985 events/s so far
+  550 batches, 44733 rows, 4,000 events/s so far
+  600 batches, 48733 rows, 4,000 events/s so far
+  650 batches, 53040 rows, 3,995 events/s so far
+  700 batches, 57046 rows, 3,997 events/s so far
+  750 batches, 61001 rows, 4,000 events/s so far
+  800 batches, 64982 rows, 3,993 events/s so far
+  850 batches, 69033 rows, 3,996 events/s so far
+  900 batches, 72745 rows, 4,000 events/s so far
+  950 batches, 77092 rows, 4,000 events/s so far
+  1000 batches, 81122 rows, 4,000 events/s so far
+  1050 batches, 85179 rows, 4,000 events/s so far
+  1100 batches, 89158 rows, 4,000 events/s so far
+  1150 batches, 93360 rows, 4,000 events/s so far
+  1200 batches, 97541 rows, 4,000 events/s so far
+  1250 batches, 101426 rows, 4,000 events/s so far
+  1300 batches, 105195 rows, 4,000 events/s so far
+  1350 batches, 109294 rows, 4,000 events/s so far
+  1400 batches, 113294 rows, 4,000 events/s so far
+  1450 batches, 117198 rows, 4,000 events/s so far
+
+achieved 4,000 events/s against a target of 4000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+
+1486 file(s), 120033 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Docker stats right after load ---
+NAME                  CPU %     MEM USAGE / LIMIT    MEM %
+5b-spark-1            99.78%    554.6MiB / 4GiB      13.54%
+kloudkart_analytics   9.49%     49.7MiB / 15.47GiB   0.31%
+--- Draining up to 45s ---
+--- Latency & Counts (rate=4000) ---
+ raw_events | quarantine_rows | batches | p50_s  | p95_s  | worst_s 
+------------+-----------------+---------+--------+--------+---------
+     107171 |            2833 |      69 | 29.855 | 48.221 |  50.217
+(1 row)
+
+RECONCILIATION FAILED: raw event count differs
+files=1486 lines_read=121488 headers=1455
+valid_feed_rows=116986 distinct_keys=115796 duplicate_keys=1190
+quarantine_feed_rows=3047
+  invalid_event_time=371
+  invalid_product_id=522
+  invalid_quantity=615
+  invalid_unit_price=402
+  short_row:10=33
+  short_row:11=49
+  short_row:4=37
+  short_row:5=38
+  short_row:6=39
+  short_row:7=38
+  short_row:8=32
+  short_row:9=37
+  too_late:1020m=14
+  too_late:1080m=13
+  too_late:1140m=27
+  too_late:1200m=9
+  too_late:120m=13
+  too_late:1260m=12
+  too_late:1320m=27
+  too_late:1380m=20
+  too_late:1440m=17
+  too_late:1500m=13
+  too_late:1560m=14
+  too_late:1620m=14
+  too_late:1680m=21
+  too_late:1740m=14
+  too_late:1800m=16
+  too_late:180m=18
+  too_late:240m=21
+  too_late:300m=15
+  too_late:360m=10
+  too_late:420m=18
+  too_late:480m=17
+  too_late:540m=21
+  too_late:600m=14
+  too_late:660m=17
+  too_late:720m=16
+  too_late:780m=10
+  too_late:840m=15
+  too_late:900m=16
+  too_late:960m=16
+  unknown_product_id=366
+raw_events_in_db=107171
+quarantine_in_db=2833
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+
+==========================================
+STEP rate=8000 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_8000
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~8000 events/s
+Ctrl-C to stop.
+
+  50 batches, 3773 rows, 7,998 events/s so far
+  100 batches, 7926 rows, 7,999 events/s so far
+  150 batches, 11996 rows, 7,999 events/s so far
+  200 batches, 16359 rows, 7,999 events/s so far
+  250 batches, 20349 rows, 8,000 events/s so far
+  300 batches, 24343 rows, 8,000 events/s so far
+  350 batches, 28400 rows, 8,000 events/s so far
+  400 batches, 32404 rows, 8,000 events/s so far
+  450 batches, 36215 rows, 8,000 events/s so far
+  500 batches, 40345 rows, 8,000 events/s so far
+  550 batches, 44416 rows, 8,000 events/s so far
+  600 batches, 48446 rows, 8,000 events/s so far
+  650 batches, 52695 rows, 8,000 events/s so far
+  700 batches, 56750 rows, 7,978 events/s so far
+  750 batches, 60971 rows, 7,994 events/s so far
+  800 batches, 65028 rows, 7,996 events/s so far
+  850 batches, 69023 rows, 8,000 events/s so far
+  900 batches, 73042 rows, 8,000 events/s so far
+  950 batches, 76968 rows, 7,998 events/s so far
+  1000 batches, 81075 rows, 7,768 events/s so far
+  1050 batches, 84971 rows, 7,848 events/s so far
+  1100 batches, 88750 rows, 7,992 events/s so far
+  1150 batches, 93155 rows, 7,999 events/s so far
+  1200 batches, 97328 rows, 7,973 events/s so far
+  1250 batches, 101619 rows, 7,987 events/s so far
+  1300 batches, 105566 rows, 7,992 events/s so far
+  1350 batches, 109582 rows, 7,991 events/s so far
+  1400 batches, 113525 rows, 8,000 events/s so far
+  1450 batches, 117798 rows, 7,998 events/s so far
+  1500 batches, 121771 rows, 8,000 events/s so far
+  1550 batches, 125686 rows, 7,999 events/s so far
+  1600 batches, 129735 rows, 7,953 events/s so far
+  1650 batches, 133905 rows, 8,000 events/s so far
+  1700 batches, 137908 rows, 7,999 events/s so far
+  1750 batches, 141944 rows, 7,911 events/s so far
+  1800 batches, 145971 rows, 7,974 events/s so far
+  1850 batches, 150280 rows, 7,990 events/s so far
+  1900 batches, 154181 rows, 8,000 events/s so far
+  1950 batches, 158176 rows, 7,983 events/s so far
+  2000 batches, 162229 rows, 8,000 events/s so far
+  2050 batches, 166277 rows, 7,991 events/s so far
+  2100 batches, 170209 rows, 8,000 events/s so far
+  2150 batches, 174121 rows, 8,000 events/s so far
+  2200 batches, 178517 rows, 8,000 events/s so far
+  2250 batches, 182710 rows, 8,000 events/s so far
+  2300 batches, 186929 rows, 8,000 events/s so far
+  2350 batches, 190970 rows, 8,000 events/s so far
+  2400 batches, 195112 rows, 7,992 events/s so far
+  2450 batches, 199075 rows, 8,000 events/s so far
+  2500 batches, 203171 rows, 7,997 events/s so far
+  2550 batches, 207281 rows, 8,000 events/s so far
+  2600 batches, 211442 rows, 8,000 events/s so far
+  2650 batches, 215349 rows, 8,000 events/s so far
+  2700 batches, 219071 rows, 7,991 events/s so far
+  2750 batches, 223195 rows, 8,000 events/s so far
+  2800 batches, 227366 rows, 8,000 events/s so far
+  2850 batches, 231328 rows, 8,000 events/s so far
+  2900 batches, 235440 rows, 8,000 events/s so far
+  2950 batches, 239542 rows, 8,000 events/s so far
+
+achieved 8,000 events/s against a target of 8000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+
+2956 file(s), 240032 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Docker stats right after load ---
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            81.88%    692.5MiB / 4GiB       16.91%
+kloudkart_analytics   13.43%    63.99MiB / 15.47GiB   0.40%
+--- Draining up to 45s ---
+--- Latency & Counts (rate=8000) ---
+ raw_events | quarantine_rows | batches | p50_s  | p95_s  | worst_s 
+------------+-----------------+---------+--------+--------+---------
+     111603 |            2906 |      72 | 34.802 | 60.282 |  63.088
+(1 row)
+
+RECONCILIATION FAILED: raw event count differs
+files=2956 lines_read=242922 headers=2890
+valid_feed_rows=233943 distinct_keys=231587 duplicate_keys=2356
+quarantine_feed_rows=6089
+  invalid_event_time=749
+  invalid_product_id=934
+  invalid_quantity=1200
+  invalid_unit_price=894
+  short_row:10=73
+  short_row:11=81
+  short_row:4=79
+  short_row:5=67
+  short_row:6=74
+  short_row:7=80
+  short_row:8=77
+  short_row:9=60
+  too_late:1020m=37
+  too_late:1080m=37
+  too_late:1139m=1
+  too_late:1140m=33
+  too_late:1200m=29
+  too_late:120m=27
+  too_late:1260m=29
+  too_late:1320m=36
+  too_late:1380m=30
+  too_late:1440m=34
+  too_late:1500m=22
+  too_late:1560m=32
+  too_late:1620m=32
+  too_late:1680m=33
+  too_late:1740m=41
+  too_late:1800m=31
+  too_late:180m=46
+  too_late:240m=36
+  too_late:300m=42
+  too_late:360m=30
+  too_late:420m=37
+  too_late:480m=33
+  too_late:540m=43
+  too_late:600m=24
+  too_late:660m=54
+  too_late:720m=42
+  too_late:780m=40
+  too_late:840m=33
+  too_late:900m=30
+  too_late:960m=37
+  unknown_product_id=710
+raw_events_in_db=111603
+quarantine_in_db=2906
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0

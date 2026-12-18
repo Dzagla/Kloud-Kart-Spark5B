@@ -1,0 +1,26 @@
+Cold-run runbook validation
+Date: 2026-12-15
+Host CPU: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz
+Host RAM: 31.7 GB
+Spark container: 2 CPUs, 4 GB memory
+
+Sequence:
+1. docker compose stop db spark
+2. docker compose start db spark
+3. docker compose ps
+4. psql cold-run query
+5. reconcile
+6. alert check
+7. stream startup with max-files-per-trigger 1
+
+Results:
+PostgreSQL status=healthy
+database cold run query=cold_run_ok
+reconciliation=RECONCILIATION OK
+raw_events_in_db=82123
+quarantine_in_db=2156
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+alert status=BREACH for accumulated backlog
+stream startup=Streaming started
+stream stopped after startup validation=yes

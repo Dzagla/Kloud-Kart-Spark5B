@@ -1,0 +1,29 @@
+Named-volume 1-second-trigger latency proof
+Date: 2026-12-15
+Host CPU: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz
+Host RAM: 31.7 GB
+Spark: 2 CPUs, 4 GB memory, 2 GB driver memory
+Landing storage: Docker named volume spark_landing_v3
+Checkpoint storage: Docker named volume spark_checkpoints_v3
+Trigger: 1 second
+Max files per trigger: 1
+Runs: 1 minute normal feed
+Written rows: 1754
+Raw events in database: 1707
+Duplicate appearances: 9
+Quarantine rows: 38
+
+Landed-to-queryable:
+median_s=1.2781175
+p95_s=10.62512315
+worst_s=12.435541
+target_met=yes
+
+Freshness alert:
+cleared_latency_s=1.154
+status=CLEAR
+
+Reconciliation:
+status=RECONCILIATION OK
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0

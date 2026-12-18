@@ -1,0 +1,31 @@
+Drill 2: checkpoint-breaking scoreboard change
+Date: 2026-12-15
+Change: add purchase_revenue to each category/event-type/minute scoreboard row
+
+Baseline:
+raw_events=82123
+old_scoreboard_rows=467
+old_scoreboard_events=82123
+
+Checkpoint handling:
+old checkpoint preserved=checkpoints_before_drill2/
+new checkpoint=/opt/kloudkart/checkpoints/drill2_new
+old checkpoint was not copied into the new checkpoint
+
+Rebuild:
+migration=DRILL2 MIGRATION OK
+old rows=467
+old event count=82123
+new rows=467
+new event count=82123
+purchase revenue=4315172.86
+
+Final reconciliation:
+raw_events_in_db=82123
+distinct_feed_keys=82123
+scoreboard_rows=467
+scoreboard_events=82123
+purchase_revenue=4315172.86
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+status=RECONCILIATION OK

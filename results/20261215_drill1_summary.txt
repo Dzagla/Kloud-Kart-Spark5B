@@ -1,0 +1,52 @@
+Drill 1: streaming job death and checkpoint recovery
+Date: 2026-12-15
+Host CPU: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz
+Host RAM: 31.7 GB
+Spark: 2 CPUs, 4 GB memory, 2 GB driver memory
+Trigger: 5 seconds
+Max files per trigger: 10
+
+Before live burst:
+raw_events=46737
+scoreboard_events=46737
+quarantine_rows=1214
+
+First stream:
+started=2026-12-15 14:18
+ended=2026-12-15 14:19 on concurrent streaming checkpoint update at offset 68
+immediate raw_events=48478
+immediate scoreboard_events=48478
+immediate quarantine_rows=1260
+latest processed batch=69
+
+Recovery 1:
+same checkpoint reused
+no checkpoint deletion
+no database reset
+
+High-rate burst:
+target=2000 events/s
+achieved=1762 events/s
+files=445
+written_rows=34906
+
+Stream:
+ended=2026-12-15 14:40 on concurrent streaming checkpoint update
+
+Recovery 2:
+same checkpoint reused
+stream ended again at offset 88 on concurrent checkpoint update
+
+Final reconciliation:
+files=1070
+lines_read=86176
+headers=1041
+valid_feed_rows=82979
+distinct_feed_keys=82123
+duplicate_keys=856
+quarantine_feed_rows=2156
+raw_events_in_db=82123
+quarantine_in_db=2156
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+status=RECONCILIATION OK

@@ -1,0 +1,120 @@
+=== Clean End-to-End Proof (2026-12-18T07:40:24Z) ===
+DROP TABLE
+NOTICE:  drop cascades to view quarantine_health
+DROP TABLE
+DROP TABLE
+DROP TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE VIEW
+cohort   : cohort_1
+landing  : /opt/kloudkart/landing
+duration : 1 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_000002_20261218T074045.csv  (106 rows)
+  events_000003_20261218T074048.csv  (95 rows)
+  events_000004_20261218T074051.csv  (62 rows)
+  events_000005_20261218T074054.csv  (81 rows)
+  events_000006_20261218T074057.csv  (70 rows)
+  events_000007_20261218T074100.csv  (87 rows)
+  events_000008_20261218T074103.csv  (53 rows)
+  events_000009_20261218T074106.csv  (83 rows)
+  events_000010_20261218T074109.csv  (112 rows)
+  events_000011_20261218T074112.csv  (102 rows)
+  events_000012_20261218T074115.csv  (40 rows)
+  events_000013_20261218T074118.csv  (46 rows)
+  events_000014_20261218T074121.csv  (47 rows)
+  events_000015_20261218T074124.csv  (96 rows)
+  events_000016_20261218T074128.csv  (112 rows)
+  events_000017_20261218T074131.csv  (104 rows)
+  events_000018_20261218T074134.csv  (118 rows)
+  events_000019_20261218T074137.csv  (66 rows)
+  events_000020_20261218T074140.csv  (40 rows)
+  events_000021_20261218T074143.csv  (102 rows)
+
+20 file(s), 1622 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Counts BEFORE replay ---
+ raw_events 
+------------
+       1564
+(1 row)
+
+ scoreboard_events |  revenue  
+-------------------+-----------
+              1564 | 100972.99
+(1 row)
+
+ quarantine 
+------------
+         48
+(1 row)
+
+--- Running --replay ---
+re-uploading 10 file(s) that already landed once
+  events_000012_20261218T074115.csv  ->  events_000022_20261218T074159.csv
+  events_000013_20261218T074118.csv  ->  events_000023_20261218T074200.csv
+  events_000014_20261218T074121.csv  ->  events_000024_20261218T074200.csv
+  events_000015_20261218T074124.csv  ->  events_000025_20261218T074200.csv
+  events_000016_20261218T074128.csv  ->  events_000026_20261218T074201.csv
+  events_000017_20261218T074131.csv  ->  events_000027_20261218T074201.csv
+  events_000018_20261218T074134.csv  ->  events_000028_20261218T074202.csv
+  events_000019_20261218T074137.csv  ->  events_000029_20261218T074202.csv
+  events_000020_20261218T074140.csv  ->  events_000030_20261218T074202.csv
+  events_000021_20261218T074143.csv  ->  events_000031_20261218T074203.csv
+--- Counts AFTER replay (must match BEFORE for raw_events, scoreboard_events, revenue) ---
+ raw_events 
+------------
+       1564
+(1 row)
+
+ scoreboard_events |  revenue  
+-------------------+-----------
+              1564 | 100972.99
+(1 row)
+
+ quarantine 
+------------
+         82
+(1 row)
+
+2026-12-18T07:42:22.800211+00:00 freshness=CLEAR landed_to_queryable=7.533s (last_batch=7.533s, pending_files=0, oldest_pending=0.000s) threshold=30.0s file=events_000031_20261218T074203.csv
+quarantine_classes=7
+  invalid_quantity: rows=21 files=13 latest=2026-12-18 07:42:11.059061+00:00
+  invalid_product_id: rows=20 files=13 latest=2026-12-18 07:42:11.059061+00:00
+  short_row: rows=11 files=11 latest=2026-12-18 07:42:09.975616+00:00
+  too_late: rows=11 files=11 latest=2026-12-18 07:42:09.037647+00:00
+  invalid_unit_price: rows=11 files=11 latest=2026-12-18 07:42:11.059061+00:00
+  unknown_product_id: rows=6 files=6 latest=2026-12-18 07:42:11.059061+00:00
+  invalid_event_time: rows=2 files=2 latest=2026-12-18 07:42:05.232140+00:00
+files=30 lines_read=2423 headers=30
+valid_feed_rows=2311 distinct_keys=1564 duplicate_keys=747
+quarantine_feed_rows=82
+  invalid_event_time=2
+  invalid_product_id=20
+  invalid_quantity=21
+  invalid_unit_price=11
+  short_row:11=2
+  short_row:5=4
+  short_row:7=2
+  short_row:9=3
+  too_late:1140m=1
+  too_late:1200m=2
+  too_late:1740m=2
+  too_late:1800m=1
+  too_late:180m=2
+  too_late:660m=3
+  unknown_product_id=6
+raw_events_in_db=1564
+quarantine_in_db=82
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
