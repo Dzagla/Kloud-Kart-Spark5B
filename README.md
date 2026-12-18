@@ -51,28 +51,30 @@ The username and database names in this command match the example environment fi
 
 ## Generate the feed
 
-Capture a normal feed on the host:
+Capture a normal feed. When `LANDING_DIR` is a Docker named volume (`spark_landing_v3`), run the generator inside the Spark container so it writes directly to `/opt/kloudkart/landing`:
 
 ```powershell
-python event_generator.py --cohort cohort_1 --out ./landing --minutes 10
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort cohort_1 --out /opt/kloudkart/landing --minutes 10
 ```
+
+(If `.env` uses the default bind mount `LANDING_DIR=./landing`, you can also run `python event_generator.py --cohort cohort_1 --out ./landing --minutes 10` on the host.)
 
 Replace `cohort_1` with the cohort assigned to you.
 
 Generate a flash sale:
 
 ```powershell
-python event_generator.py --cohort cohort_1 --out ./landing --flash-sale --minutes 20
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort cohort_1 --out /opt/kloudkart/landing --flash-sale --minutes 20
 ```
 
 Stop the generator with Ctrl+C.
 
 ## Start the pipeline
 
-Start Spark with a 5-second trigger and one file per micro-batch:
+Start Spark with a 1-second trigger and one file per micro-batch:
 
 ```powershell
-docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 5 --max-files-per-trigger 1
+docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 1
 ```
 
 Keep this command running to process the live folder. Stop it with Ctrl+C.
@@ -82,6 +84,10 @@ The Spark container reads the landing and checkpoint folders from:
 - Landing: `/opt/kloudkart/landing`
 - Checkpoint: `/opt/kloudkart/checkpoints`
 
+For the measured setup, set `LANDING_DIR=spark_landing_v3` and
+`CHECKPOINT_DIR=spark_checkpoints_v3` in `.env`. Named volumes avoid the
+Docker Desktop bind-folder listing delay found in the original setup.
+
 ## Apply the SQL schema
 
 The schema creates:
@@ -89,7 +95,8 @@ The schema creates:
 - `raw_events`: one deduplicated row per event ID
 - `quarantine`: malformed, invalid, or too-late rows
 - `processed_batches`: batch transaction records
-- `scoreboard`: per-category, per-event-type, per-minute counts
+- `scoreboard`: per-category, per-event-type, per-minute counts and purchase revenue
+- `quarantine_health`: view summarizing quarantined rows by minute, reason class, and affected files
 
 The checkpoint is development state and should not be deleted during a normal restart.
 
@@ -132,13 +139,27 @@ Raw events and scoreboard counts must remain unchanged after replay.
 
 ## Check freshness
 
+Start the Mailpit alert catcher if desired:
+
 ```powershell
-docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py alert --threshold-seconds 30
+docker compose --profile alerts up -d
 ```
 
-An exit status of `1` means the measured landed-to-queryable time exceeded 30 seconds. The command also prints whether the alert fired or cleared.
+Run a single freshness check (or add `--interval-seconds 10` for continuous polling):
 
-The alert threshold, responsible on-call role, and first response steps are documented in [runbook.md](runbook.md).
+```powershell
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py alert --threshold-seconds 30 --smtp-host mailpit --smtp-port 1025
+```
+
+An exit status of `1` means the measured landed-to-queryable time (including any unprocessed pending files) exceeded 30 seconds. The command sends a `[FIRING]` or `[CLEAR]` email to Mailpit only on state transitions.
+
+The alert threshold, interval, repeat suppression, responsible on-call role, and first response steps are documented in [runbook.md](runbook.md).
+
+## Check quarantine health
+
+```powershell
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py quarantine-health
+```
 
 ## Query PostgreSQL
 

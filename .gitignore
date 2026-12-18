@@ -1,0 +1,10 @@
+.env
+landing/
+checkpoints/
+checkpoints_before_drill2/
+redpanda/
+__pycache__/
+*.pyc
+templates.md
+plan.md
+5B_Lab_Brief.md
