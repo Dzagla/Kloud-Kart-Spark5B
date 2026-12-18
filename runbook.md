@@ -5,19 +5,31 @@
 1. Create `.env` from `.env.example` and fill the local database secrets.
 2. Start containers:
 
-   `docker compose up -d --build`
+   ```bash
+   docker compose up -d --build
+   ```
 
-3. Apply the schema once:
+3. Apply the schema once (portable across bash, WSL, and macOS/Linux; in PowerShell use `Get-Content -Raw jobs/tables.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U kloudkart -d kloudkart`):
 
-   `Get-Content -Raw jobs/tables.sql | docker compose exec -T db psql -v ON_ERROR_STOP=1 -U kloudkart -d kloudkart`
+   ```bash
+   docker compose exec -T db psql -v ON_ERROR_STOP=1 -U kloudkart -d kloudkart < jobs/tables.sql
+   ```
 
-4. Start the stream:
+4. **Check that no stream is already running** before starting a new one (two streams against the same checkpoint will conflict, though `pipeline.py stream` also enforces `<checkpoint_dir>/.stream.lock` via `fcntl.flock`):
 
-   `docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 1`
+   ```bash
+   docker compose exec -T spark bash -c "ps -ef | grep '[p]ipeline.py stream' || echo 'No stream running'"
+   ```
+
+5. Start the stream:
+
+   ```bash
+   docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 1
+   ```
 
 ## Stop
 
-Press Ctrl-C in the stream terminal and wait for Spark to exit. Do not delete the checkpoint while stopping.
+Press `Ctrl-C` in the stream terminal (or run `docker compose exec -T spark pkill -INT -f '[p]ipeline.py stream'`) and wait for Spark to exit cleanly. Do not delete `/opt/kloudkart/checkpoints` while stopping.
 
 ## Cold-run validation
 
@@ -25,57 +37,54 @@ The runbook was validated in the following order:
 
 1. Stop PostgreSQL and Spark with `docker compose stop db spark`.
 2. Start PostgreSQL and Spark with `docker compose start db spark`.
-3. Confirm both containers are healthy.
-4. Query PostgreSQL with a one-row test.
-5. Run reconciliation.
-6. Run the 30-second alert check.
-7. Start the stream with one file per trigger.
-
-Validation on 2026-12-15:
-
-- PostgreSQL restarted healthy.
-- The database query returned `cold_run_ok`.
-- Reconciliation returned `RECONCILIATION OK`.
-- The alert correctly remained in breach for an accumulated backlog.
-- The stream start command reached `Streaming started`.
-- The stream was stopped after startup was confirmed.
+3. Confirm both containers are healthy (`docker compose ps`).
+4. Query PostgreSQL (`SELECT 'cold_run_ok';`).
+5. Run reconciliation (`reconcile`).
+6. Run the 30-second alert check (`alert`).
+7. Verify no duplicate stream is running, then start the stream with one file per trigger.
 
 ## Healthy
 
-- PostgreSQL raw, quarantine, and scoreboard tables respond.
-- `processed_batches.queryable_at - landed_at` remains under 30 seconds.
-- The stream process is running and new batch IDs appear.
-- The scoreboard matches a raw-event group by.
+- PostgreSQL `raw_events`, `quarantine`, `scoreboard`, and `quarantine_health` respond.
+- `processed_batches.queryable_at - landed_at` remains under 30 seconds (`0.849s` median / `10.017s` worst in `results/20261218_normal_clockts.txt`).
+- Exactly one `pipeline.py stream` process is running and new `(run_id, batch_id)` rows appear.
+- `reconcile` prints `RECONCILIATION OK`.
 
 Check reconciliation:
 
-`docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py reconcile`
+```bash
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
+```
 
 Check freshness (single check, or polling every 10s with Mailpit SMTP notifications):
 
-`docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py alert --threshold-seconds 30 --smtp-host mailpit --smtp-port 1025`
-
-`docker compose exec -d spark python3 /opt/kloudkart/jobs/pipeline.py alert --threshold-seconds 30 --interval-seconds 10 --smtp-host mailpit --smtp-port 1025`
+```bash
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py alert --warning-seconds 20 --threshold-seconds 30 --idle-clear-seconds 60 --smtp-host mailpit --smtp-port 1025
+```
 
 Check quarantine health summary:
 
-`docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py quarantine-health`
+```bash
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py quarantine-health
+```
 
 ## Stuck
 
 1. Check Docker: `docker compose ps`.
-2. Check Spark UI at the configured port.
-3. Run reconciliation.
-4. Check PostgreSQL for recent `processed_batches`.
-5. If the job is not writing for two checks, stop and restart it.
+2. Check whether a stream process is alive inside the Spark container (`ps -ef | grep '[p]ipeline.py stream'`) and check Spark UI at the configured port (`4040`).
+3. Run reconciliation (`reconcile`).
+4. Check PostgreSQL for recent `processed_batches` (`SELECT run_id, batch_id, batch_file, queryable_at FROM processed_batches ORDER BY queryable_at DESC LIMIT 10;`).
+5. If the job is stopped or stuck across two checks, verify no duplicate process holds `.stream.lock`, then restart it.
 
 ## Freshness alert
 
-### Alert policy and defense
+### Alert policy, edge cases, and production routing
 
-- **Threshold:** `30 seconds` on `max(last_batch_latency, oldest_unprocessed_file_age)`. Checking both the latest committed batch and any unprocessed file in `landing/` ensures the alert still fires if the Spark stream crashes or stops writing.
-- **Check interval:** `10 seconds` (`--interval-seconds 10`). Fast enough to catch a breach well within a minute without adding noticeable database or directory-listing load.
-- **Repeat and clear rules:** State is persisted in `/opt/kloudkart/checkpoints/freshness_alert_state` (`CLEAR` or `BREACH`). An alert fires and emails `ops-oncall@kloudkart.local` (via Mailpit `mailpit:1025`) **only** on `CLEAR -> BREACH`, never on consecutive breach checks (preventing per-minute spam during a sustained flash sale or backlog). A recovery notice sends **only** on `BREACH -> CLEAR`.
+- **Thresholds (`--warning-seconds 20`, `--threshold-seconds 30`):** Warning logs at `> 20s` (providing 10s headroom before the SLA breaks), and `BREACH` (exit status `1`, email `[FIRING]`) triggers at `> 30s` per the lab SLA requirement.
+- **Check interval (`--interval-seconds 10`):** Polls every 10s, catching a stalled stream within one cycle without adding noticeable DB or directory-listing load.
+- **Repeat and clear rules:** State is persisted in `/opt/kloudkart/checkpoints/freshness_alert_state` (`CLEAR` or `BREACH`). An alert fires and emails `ops-oncall@kloudkart.local` **only** on `CLEAR -> BREACH`, never on consecutive breach checks (preventing alert storms during a flash-sale backlog). A `[CLEAR]` notice sends **only** on `BREACH -> CLEAR`.
+- **Single slow batch followed by an idle feed (`--idle-clear-seconds 60`):** Because `alert` evaluates `max(recent_batch_lag, oldest_pending_file_age)`, a single slow batch (`>30s`) would stay stuck in `BREACH` forever if the feed then goes quiet (`pending_files=0`) and nothing new arrives to replace it. Treating `recent_batch_lag` as inactive once `pending_files=0` and `NOW() - last_queryable_at > 60s` clears the alert once the queue is genuinely empty and idle, while `oldest_pending_file_age` immediately catches any real stalled/stopped job with waiting files.
+- **Production vs. lab delivery:** In this lab, Mailpit (`mailpit:1025`) acts as a local SMTP sink and `--interval-seconds` can run in a background process. In production, the `alert` subcommand should be triggered externally by a host `systemd` timer, cron, or Kubernetes `CronJob` (never relying solely on a loop inside the same Spark container) and routed to a real PagerDuty/Slack webhook or corporate SMTP relay.
 - **Owner and first response:** The on-call operations owner acts first using the steps below.
 
 When it fires:
@@ -83,55 +92,59 @@ When it fires:
 1. Confirm the latest `landed_at` and `queryable_at` rows in `processed_batches` and check `pending_files`.
 2. Check Docker CPU and memory (`docker stats --no-stream`).
 3. Check PostgreSQL health (`docker compose ps`).
-4. Restart the stream if it is stopped or checkpoint-stuck (`docker compose exec -T spark spark-submit ...`).
+4. Check for an existing stream (`ps -ef | grep '[p]ipeline.py stream'`); restart the stream if it is stopped.
 5. Increase `--max-files-per-trigger` temporarily for backlog recovery only.
 6. Do not delete the checkpoint during a backlog recovery.
 
-The clear event means all pending files are drained and the newest committed file is back under 30 seconds (verified in `results/20261217_alert_fire_clear.txt`: fired at 46.312s, suppressed repeat at 52.944s, cleared at 7.395s).
-
-## Reconciliation query
-
-The reconciliation subcommand reads all landing files with the same rules as the stream. Raw event count must equal distinct feed keys. The scoreboard must match a group-by over raw events.
+Verified in `results/20261217_alert_fire_clear.txt`: fired at `46.312s`, suppressed repeat at `52.944s`, and cleared at `7.395s`.
 
 ## Drill 1: Job dies mid-batch
 
-1. Do not delete `checkpoints/`.
-2. Restart Spark with the same checkpoint and same command.
-3. Spark reuses its batch position. `processed_batches` prevents a replayed batch from being applied twice.
-4. Raw event primary keys prevent re-uploaded event rows from doubling.
-5. Run reconciliation.
-6. Verify raw and scoreboard counts are unchanged from the pre-death reconciliation except for genuinely new files.
-7. If reconciliation differs, preserve logs and do not reset the database or checkpoint until a data lead reviews them.
-
-### Drill 1 evidence
-
-- Baseline before the live burst: 46,737 raw events and 46,737 scoreboard events.
-- Immediate state after the first interrupted stream: 48,478 raw events and 48,478 scoreboard events.
-- State after the recovered stream: 82,123 raw events and 82,123 scoreboard events.
-- Final reconciliation: 82,123 distinct feed keys, 82,123 raw events, 2,156 quarantined rows, and no scoreboard mismatch.
-- The stream was recovered with the existing checkpoint. It was not deleted or rebuilt.
+1. Confirm the Spark container/process is stopped (`docker compose ps` and `ps -ef | grep '[p]ipeline.py stream'`). If the container was killed (`docker compose kill spark`), bring it back first:
+   ```bash
+   docker compose up -d spark
+   ```
+2. **Do not delete `/opt/kloudkart/checkpoints`.** Verify `.kloudkart_run_id`, `offsets/`, and `commits/` are intact:
+   ```bash
+   docker compose exec -T spark ls -la /opt/kloudkart/checkpoints
+   ```
+3. Restart Spark with the **same checkpoint** and command (increase `--max-files-per-trigger` temporarily if draining a burst backlog):
+   ```bash
+   docker compose exec -d spark bash -c "spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 10 > /tmp/stream_recover.log 2>&1"
+   ```
+4. `stream_command` reads the existing `.kloudkart_run_id`, so `(run_id, batch_id)` blocks any replayed batch while uncommitted/unpicked files process cleanly.
+5. Run reconciliation and confirm `RECONCILIATION OK`:
+   ```bash
+   docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
+   ```
+6. Verify raw and scoreboard counts match source feed distinct keys (`results/20261218_drill1_real_kill.txt`: pre-kill `955`, post-kill `1,310`, recovered `2,985` raw & scoreboard events, `RECONCILIATION OK`).
 
 When is it safe to delete the checkpoint?
 
-Never for a normal restart or Drill 1. Deleting it makes Spark reprocess old files as new batches and may require rebuilding raw and scoreboard tables.
+Never for a normal restart or Drill 1. Deleting it resets `run_id` and `batch_id` and forces Spark to re-read every file in `landing/` (which inflates append-only `quarantine` even though `raw_events` and `scoreboard` stay deduplicated).
 
 ## Drill 2: Scoreboard aggregation changes
 
-1. Stop the stream.
-2. Preserve the old checkpoint and do not reuse it.
-3. Deploy the changed job into a new checkpoint location.
-4. Reset or rebuild the scoreboard only, not raw events.
-5. Rebuild each scoreboard row from raw events using the new query grain.
-6. Restart with a new checkpoint and reconcile raw events separately.
-7. Verify one switch-over snapshot against the scoreboard.
+1. Stop the stream cleanly and confirm it has exited:
+   ```bash
+   docker compose exec -T spark bash -c "pkill -INT -f '[p]ipeline.py stream' || true; sleep 3; ps -ef | grep '[p]ipeline.py stream' || echo 'Stopped'"
+   ```
+2. Preserve the old checkpoint (do **not** reuse or delete it):
+   ```bash
+   docker compose exec -T spark bash -c "mkdir -p /opt/kloudkart/checkpoints/drill2_old_backup && cp -a /opt/kloudkart/checkpoints/commits /opt/kloudkart/checkpoints/offsets /opt/kloudkart/checkpoints/sources /opt/kloudkart/checkpoints/.kloudkart_run_id /opt/kloudkart/checkpoints/drill2_old_backup/"
+   ```
+3. Snapshot the old scoreboard and rebuild `scoreboard` from `raw_events` (not by replaying files) using `migrate-scoreboard`:
+   ```bash
+   docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py migrate-scoreboard
+   ```
+4. Deploy/start the updated job pointing to a **new checkpoint directory** (which generates a fresh `.kloudkart_run_id` so `batch_id=0` does not collide with pre-switch rows in `processed_batches`):
+   ```bash
+   docker compose exec -d spark bash -c "spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 5 --checkpoint-dir /opt/kloudkart/checkpoints/drill2_new > /tmp/drill2_new.log 2>&1"
+   ```
+5. Verify new files landed after the switch are processed under the new `run_id` (not skipped) and run `reconcile`:
+   ```bash
+   docker compose exec -T db psql -U kloudkart -d kloudkart -c "SELECT run_id, min(batch_id), max(batch_id), count(*) FROM processed_batches GROUP BY run_id;"
+   docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
+   ```
 
-### Drill 2 evidence
-
-- Requested change: add purchase revenue to each minute/category/event scoreboard row.
-- Old scoreboard snapshot: `scoreboard_before_drill2`, 467 rows and 82,123 event counts.
-- Old checkpoint: preserved in `checkpoints_before_drill2/`.
-- New checkpoint: `/opt/kloudkart/checkpoints/drill2_new`.
-- Rebuilt scoreboard: 467 rows, 82,123 event counts, and 4,315,172.86 purchase revenue.
-- Final reconciliation: 82,123 raw events and 82,123 scoreboard events; no mismatch.
-
-The old checkpoint is not copied forward because its state may implement the old query semantics. It is retained for forensics.
+Verified in `results/20261218_drill2_switchover_proof.txt`: `run_id=6ce228ff554b` (`batches 0–11`, `2,985` raw) and `run_id=2833c77e4bc0` (`batches 0–9`, ingesting 5 post-switch files to `3,382` raw & scoreboard events, revenue `179,584.70`, `RECONCILIATION OK`).

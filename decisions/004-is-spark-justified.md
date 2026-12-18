@@ -1,7 +1,7 @@
 # ADR-004: Is Spark justified at this volume?
 
 - **Status:** Accepted
-- **Date:** 2026-12-17
+- **Date:** 2026-12-18
 - **Decision owner:** Data Engineering
 
 ## Context
@@ -10,13 +10,14 @@ The normal 10-minute capture delivered 15,639 data rows (~26 events/s). Expected
 
 ## Decision
 
-Spark is **not justified on raw throughput grounds** at today's ~26 events/s, at 3x growth (~78/s), or even at 6x flash-sale peak (~156/s); a lightweight continuous Python file watcher writing the exact same idempotent PostgreSQL transaction would handle those volumes with far less memory (~50 MB vs. ~550–715 MB) and sub-second startup. However, retaining Spark Structured Streaming is **operationally justified for this lab/trial** only if Kloud Kart wants built-in checkpointing and minimal rework for a future Kafka swap, while acknowledging it is oversized capacity until sustained traffic approaches ~1,500–2,000+ events/s.
+**No — Spark is NOT justified at Kloud Kart's current (~26 events/s), tripled (~78/s), or 6x flash-sale (~156/s) volume.** In this architecture, Spark is acting as a heavyweight file watcher with a checkpoint: `process_stream_batch` calls `.collect()` onto the driver and parses every row in single-process Python, so Spark's distributed engine is unused (and extra Spark workers would not speed up parsing or database writes). A single continuous Python file watcher executing the exact same idempotent PostgreSQL transaction is the right-sized production choice until sustained volume crosses **500 events/s** (with a rewrite off driver `.collect()` if distributed scaling is needed above that).
 
 ## Method
 
 - Host: 11th Gen Intel(R) Core(TM) i7-1165G7 @ 2.80GHz, 31.7 GB RAM
 - Spark container: 2 CPUs, 4 GB RAM (`SPARK_DRIVER_MEMORY=2g`), named Docker volumes (`spark_landing_v3`, `spark_checkpoints_v3`), `--trigger-seconds 1 --max-files-per-trigger 20`
-- Isolated 30-second stepped load runs (`results/20261217_stepped_load_tests.txt` and `results/20261217_stepped_load_tests_high.txt`), each starting from an empty folder, checkpoint, and database.
+- Queryable time measured via PostgreSQL `clock_timestamp()` at the end of the write transaction (`processed_batches.queryable_at`), after parsing and all table writes.
+- Evidence: `results/20261218_normal_clockts.txt` and `results/20261218_stepped_load_clockts.txt`.
 
 ## Alternatives considered
 
@@ -26,43 +27,46 @@ Spark is **not justified on raw throughput grounds** at today's ~26 events/s, at
 - **Why it is attractive:** Simplest possible deployment and minimal RAM.
 - **Why rejected:** A 60-second poll guarantees 30–60+ second worst-case latency, breaking the 30-second freshness SLA even when idle.
 
-### Alternative B: Continuous Python file-watcher / micro-poller (every 1–2s)
+### Alternative B: Continuous Python file watcher (1–2s loop) — **Recommended simpler design**
 
-- **How it would work:** A small Python daemon watches `landing/`, tracks processed file offsets in a local state table/file, and runs the same single-transaction `psycopg COPY` + `ON CONFLICT` SQL.
-- **Why it is attractive:** At 26–156 events/s (1–3 files/s), PostgreSQL commit time (`< 50 ms`) and Python CSV parsing easily stay under 2 seconds on < 100 MB RAM, with no JVM cold-start (which cost Spark ~10–12s on startup).
-- **Why rejected for this trial (not tested head-to-head):** We did not implement and benchmark a standalone Python watcher across the stepped rates, so its exact backlog-listing and crash-recovery edge cases are unmeasured; additionally, it would require re-implementing file-offset state management and rewriting the ingestion layer if Kloud Kart later moves to a message queue.
+- **How it would work:** A small Python daemon watches `landing/`, records processed file names/run state in PostgreSQL, and runs the exact same single-transaction `psycopg COPY` + `ON CONFLICT` SQL.
+- **Why it is attractive:** At 26–156 events/s (and even 500/s, where PostgreSQL used only `5.46%` CPU / `36.3 MiB` RAM), a plain Python watcher needs ~50–100 MiB RAM instead of Spark's ~507–761 MiB JVM/Py4J footprint and starts in <1s instead of ~12s.
+- **Why not used in this lab:** The lab brief required building and measuring the Spark Structured Streaming pipeline first; we did not build and benchmark a standalone Python watcher head-to-head.
 
-### Alternative C: Spark Structured Streaming (current)
+### Alternative C: Spark Structured Streaming (as implemented)
 
-- **How it would work:** Structured Streaming `readStream` with checkpointing, `foreachBatch` `psycopg` transaction, and built-in Kafka source compatibility.
-- **Why it is attractive:** Proven crash-recovery checkpointing (Drill 1), clean queue-swap path, and sub-11s worst-case latency all the way up to 2,000 events/s.
-- **Why costly:** Runs a ~550–715 MB JVM/Python process with ~12s cold startup just to process ~26 events/s (< 2% CPU).
+- **How it would work:** `readStream` with checkpointing, `foreachBatch` `collect()` to Python, and `psycopg` transaction.
+- **Why it is attractive:** Built-in file-listing checkpointing (survives crash recovery out of the box) and low-second latency up to 2,000 events/s.
+- **Why rejected on sizing grounds:** Uses ~507–761 MiB RAM and ~12s JVM startup to do single-driver Python parsing at ~26–156/s (<6% of 2 CPUs).
 
-## Results
+## Results (with `clock_timestamp()` at end of PostgreSQL transaction)
 
-| Scenario | Requested rate | Achieved rate | Median (p50) | p95 | Worst | Spark CPU / Mem | Target (<30s) met? |
-|---|---:|---:|---:|---:|---:|---|---|
-| Normal (1x, 1 file/trigger) | ~26/s | ~26/s | 1.278 s | 10.625 s | 12.436 s | — | Yes |
-| Step 1 (near 1x) | 30/s | 30/s | 0.882 s | 2.487 s | 3.518 s | 1.95% / 508.2 MiB | Yes |
-| Step 2 (3x growth) | 78/s | 78/s | 0.845 s | 4.169 s | 8.446 s | 1.77% / 553.3 MiB | Yes |
-| Step 3 (6x = 3x + flash) | 156/s | 156/s | 0.910 s | 3.023 s | 5.296 s | 11.40% / 574.6 MiB | Yes |
-| Step 4 | 500/s | 500/s | 1.185 s | 4.620 s | 5.752 s | 46.33% / 563.1 MiB | Yes |
-| Step 5 | 1,000/s | 1,000/s | 1.690 s | 4.737 s | 5.036 s | 44.86% / 713.5 MiB | Yes |
-| Step 6 | 2,000/s | 2,000/s | 6.573 s | 10.367 s | 10.716 s | 136.98% / 648.3 MiB | Yes |
-| Step 7 (breaking point) | 4,000/s | 4,000/s | 29.855 s | 48.221 s | 50.217 s | 99.78% / 554.6 MiB | **No** |
-| Step 8 | 8,000/s | 8,000/s | 34.802 s | 60.282 s | 63.088 s | 81.88% / 692.5 MiB | **No** |
+| Scenario | Requested rate | Achieved rate | Median (p50) | p95 | Worst | Spark CPU / Mem | Postgres CPU / Mem | Target (<30s) met? |
+|---|---:|---:|---:|---:|---:|---|---|---|
+| Normal (1x, 1 file/trigger) | ~26/s | ~26/s | 0.849 s | 9.574 s | 10.017 s | — | — | Yes |
+| Step 1 (near 1x) | 30/s | 30/s | 1.729 s | 5.800 s | 6.755 s | 4.86% / 507.3 MiB | 0.01% / 32.5 MiB | Yes |
+| Step 2 (3x growth) | 78/s | 78/s | 1.642 s | 7.003 s | 7.851 s | 3.97% / 539.4 MiB | 0.04% / 32.9 MiB | Yes |
+| Step 3 (6x = 3x + flash) | 156/s | 156/s | 1.345 s | 5.062 s | 6.871 s | 5.15% / 760.9 MiB | 0.04% / 33.3 MiB | Yes |
+| Step 4 | 500/s | 500/s | 2.196 s | 6.960 s | 8.134 s | 7.27% / 611.0 MiB | 5.46% / 36.3 MiB | Yes |
+| Step 5 | 1,000/s | 1,000/s | 3.785 s | 6.935 s | 7.372 s | 10.70% / 611.2 MiB | 5.57% / 39.9 MiB | Yes |
+| Step 6 | 2,000/s | 2,000/s | 7.234 s | 10.993 s | 11.343 s | 41.05% / 546.0 MiB | 4.73% / 44.3 MiB | Yes |
+| Step 7 (breaking point) | 4,000/s | 4,000/s | 25.566 s | 45.945 s | 48.827 s | 36.18% / 706.7 MiB | 4.25% / 48.5 MiB | **No** |
 
-All steps from 30/s through 2,000/s passed `RECONCILIATION OK` and stayed well under 30 seconds. Freshness broke between **2,000 and 4,000 events/s** (`4,000/s` reached `29.855s` median and `50.217s` worst as `--max-files-per-trigger 20` capped Spark's drain throughput near ~1,500–2,000 events/s).
+All steps through **2,000 events/s** reconciled cleanly and stayed under 30s (`11.343s` worst). Freshness broke at **4,000 events/s** (`48.827s` worst, `25.566s` median) because `--max-files-per-trigger 20` plus single-driver Python parsing/DB staging capped sustained drain throughput around ~2,000–2,500 events/s.
+
+## Verdict and flip volume
+
+- **Verdict:** **Not justified** for Kloud Kart's volume (~26/s today, ~78/s in a year, ~156/s flash peak). Spark here is just a file watcher with a checkpoint; a continuous Python watcher delivers the same SQL idempotency with ~85% less RAM and instant startup.
+- **Flip point (single threshold: 500 sustained events/s):**
+  - **Below 500 events/s:** Use a lightweight Python watcher. At 30–500/s, parsing + PostgreSQL transaction time is trivial (<8% of 2 CPUs) and Spark's JVM/checkpoint overhead buys nothing.
+  - **At or above 500 events/s (or when adopting a partitioned message queue):** Re-evaluate Spark—*only if* the job is rewritten to parse inside executors (`mapPartitions`) rather than `collect()` on the driver, so multi-partition parallelism actually helps when single-process Python saturates.
 
 ## Consequences
 
-- **What this buys:** Headroom to **~2,000 events/s** (77x today's traffic, 12.8x the 3x+flash peak) on 2 CPUs / 4 GB, proven crash recovery, and a low-friction future swap to Kafka.
-- **What this costs:** ~550–715 MB resident RAM, ~12s startup lag, and Spark checkpoint operations for a workload that only uses ~2–11% of 2 CPUs at 1x–6x.
-- **What it costs the client if I am wrong:** Keeping Spark when a simpler loader would suffice wastes ~500 MB RAM and operator complexity; conversely, dropping Spark too early without building rock-solid file-offset state in a Python watcher risks duplicate or skipped files after a crash or queue migration.
-- **When the answer flips:**
-  - **Toward a simpler Python watcher:** If Kloud Kart stays on file drops under **200–300 events/s** with no plan to adopt a message queue, a single-container Python watcher is cheaper and simpler.
-  - **Toward Spark (or multi-worker Spark):** Above **~1,000 events/s** (where single-process parsing/DB staging starts saturating 1 CPU core, as seen at 45% of 2 CPUs at 1,000/s and 137% at 2,000/s) or as soon as Kloud Kart adopts a partitioned message queue.
+- **What this buys:** An honest sizing answer backed by pinned hardware measurements and a clear path to simplify production operations.
+- **What this costs:** Keeping the current Spark trial running uses ~500–760 MiB RAM and requires checkpoint operations (Drill 2 switch-over).
+- **What it costs the client if I am wrong:** Keeping Spark pays ~500 MiB RAM and operational complexity for unused scale; switching to a Python watcher too carelessly without writing atomic file-tracking state risks skipped or replayed files after a crash.
 
 ## What this survives
 
-Measured and reconciled through 2,000 events/s within the 30-second SLA on 2 CPUs / 4 GB; breaks between 2,000 and 4,000 events/s under `maxFilesPerTrigger=20`.
+Measured and reconciled from 26/s through 4,000/s on 2 CPUs / 4 GB (`RECONCILIATION OK` on all steps; 30s SLA met through 2,000/s and breached at 4,000/s).

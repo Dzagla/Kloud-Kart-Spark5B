@@ -1,0 +1,496 @@
+=== Isolated Stepped Load Tests with clock_timestamp() (2026-12-18T08:50:57Z) ===
+Spark container: 2 CPUs / 4 GB (driver 2g), Named volumes: spark_landing_v3 / spark_checkpoints_v3
+Stream config: --trigger-seconds 1 --max-files-per-trigger 20
+
+==========================================
+STEP rate=30 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_30
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~30 events/s
+Ctrl-C to stop.
+
+
+achieved 30 events/s against a target of 30, over 30.3s. Well short of the target means the generator itself is the bottleneck.
+
+11 file(s), 909 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            4.86%     507.3MiB / 4GiB       12.39%
+kloudkart_analytics   0.01%     32.45MiB / 15.47GiB   0.20%
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+        883 |              19 |      10 | 1.729 | 5.800 |   6.755
+(1 row)
+
+files=11 lines_read=919 headers=10
+valid_feed_rows=890 distinct_keys=883 duplicate_keys=7
+quarantine_feed_rows=19
+  invalid_event_time=3
+  invalid_product_id=3
+  invalid_quantity=3
+  invalid_unit_price=4
+  short_row:11=1
+  short_row:5=1
+  too_late:300m=1
+  too_late:360m=1
+  too_late:900m=2
+raw_events_in_db=883
+quarantine_in_db=19
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=78 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_78
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~78 events/s
+Ctrl-C to stop.
+
+
+achieved 78 events/s against a target of 78, over 30.7s. Well short of the target means the generator itself is the bottleneck.
+
+30 file(s), 2398 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT    MEM %
+5b-spark-1            3.97%     539.4MiB / 4GiB      13.17%
+kloudkart_analytics   0.04%     32.9MiB / 15.47GiB   0.21%
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+       2310 |              69 |      18 | 1.642 | 7.003 |   7.851
+(1 row)
+
+files=30 lines_read=2428 headers=30
+valid_feed_rows=2329 distinct_keys=2310 duplicate_keys=19
+quarantine_feed_rows=69
+  invalid_event_time=7
+  invalid_product_id=9
+  invalid_quantity=14
+  invalid_unit_price=6
+  short_row:11=1
+  short_row:4=1
+  short_row:7=1
+  short_row:8=1
+  short_row:9=2
+  too_late:1020m=1
+  too_late:1320m=2
+  too_late:1500m=1
+  too_late:1680m=1
+  too_late:1800m=1
+  too_late:180m=2
+  too_late:300m=1
+  too_late:420m=2
+  too_late:480m=2
+  too_late:600m=2
+  too_late:660m=1
+  too_late:900m=1
+  unknown_product_id=10
+raw_events_in_db=2310
+quarantine_in_db=69
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=156 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_156
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~156 events/s
+Ctrl-C to stop.
+
+  50 batches, 4051 rows, 156 events/s so far
+
+achieved 156 events/s against a target of 156, over 30.6s. Well short of the target means the generator itself is the bottleneck.
+
+58 file(s), 4772 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            5.15%     760.9MiB / 4GiB       18.58%
+kloudkart_analytics   0.04%     33.32MiB / 15.47GiB   0.21%
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+       4632 |              98 |      26 | 1.345 | 5.062 |   6.871
+(1 row)
+
+files=58 lines_read=4830 headers=58
+valid_feed_rows=4674 distinct_keys=4632 duplicate_keys=42
+quarantine_feed_rows=98
+  invalid_event_time=12
+  invalid_product_id=15
+  invalid_quantity=19
+  invalid_unit_price=14
+  short_row:10=1
+  short_row:11=2
+  short_row:5=1
+  short_row:6=1
+  short_row:8=3
+  short_row:9=2
+  too_late:1140m=1
+  too_late:120m=1
+  too_late:1380m=1
+  too_late:1440m=1
+  too_late:1500m=2
+  too_late:1680m=1
+  too_late:180m=1
+  too_late:240m=1
+  too_late:480m=1
+  too_late:540m=1
+  too_late:600m=2
+  too_late:660m=3
+  too_late:720m=2
+  too_late:780m=1
+  unknown_product_id=9
+raw_events_in_db=4632
+quarantine_in_db=98
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=500 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_500
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~500 events/s
+Ctrl-C to stop.
+
+  50 batches, 3785 rows, 500 events/s so far
+  100 batches, 7633 rows, 500 events/s so far
+  150 batches, 11465 rows, 500 events/s so far
+
+achieved 500 events/s against a target of 500, over 30.2s. Well short of the target means the generator itself is the bottleneck.
+
+198 file(s), 15106 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            7.27%     611MiB / 4GiB         14.92%
+kloudkart_analytics   5.46%     36.25MiB / 15.47GiB   0.23%
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+      14555 |             366 |      21 | 2.196 | 6.960 |   8.134
+(1 row)
+
+files=198 lines_read=15296 headers=190
+valid_feed_rows=14740 distinct_keys=14555 duplicate_keys=185
+quarantine_feed_rows=366
+  invalid_event_time=40
+  invalid_product_id=50
+  invalid_quantity=72
+  invalid_unit_price=53
+  short_row:10=3
+  short_row:11=3
+  short_row:4=7
+  short_row:5=2
+  short_row:6=5
+  short_row:7=3
+  short_row:8=5
+  short_row:9=3
+  too_late:1020m=2
+  too_late:1080m=1
+  too_late:1140m=2
+  too_late:1200m=2
+  too_late:120m=2
+  too_late:1260m=2
+  too_late:1320m=3
+  too_late:1380m=2
+  too_late:1440m=2
+  too_late:1500m=1
+  too_late:1620m=2
+  too_late:1680m=3
+  too_late:1740m=3
+  too_late:1800m=2
+  too_late:180m=2
+  too_late:240m=3
+  too_late:300m=5
+  too_late:360m=3
+  too_late:420m=1
+  too_late:480m=3
+  too_late:540m=1
+  too_late:600m=2
+  too_late:660m=1
+  too_late:720m=2
+  too_late:780m=4
+  too_late:900m=3
+  too_late:960m=2
+  unknown_product_id=59
+raw_events_in_db=14555
+quarantine_in_db=366
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=1000 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_1000
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~1000 events/s
+Ctrl-C to stop.
+
+  50 batches, 4212 rows, 1,000 events/s so far
+  100 batches, 8300 rows, 1,000 events/s so far
+  150 batches, 12340 rows, 1,000 events/s so far
+  200 batches, 16097 rows, 1,000 events/s so far
+  250 batches, 20153 rows, 1,000 events/s so far
+  300 batches, 24299 rows, 1,000 events/s so far
+  350 batches, 28413 rows, 1,000 events/s so far
+
+achieved 1,000 events/s against a target of 1000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+
+370 file(s), 30037 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            10.70%    611.2MiB / 4GiB       14.92%
+kloudkart_analytics   5.57%     39.91MiB / 15.47GiB   0.25%
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+      28997 |             696 |      25 | 3.785 | 6.935 |   7.372
+(1 row)
+
+files=370 lines_read=30400 headers=363
+valid_feed_rows=29341 distinct_keys=28997 duplicate_keys=344
+quarantine_feed_rows=696
+  invalid_event_time=90
+  invalid_product_id=107
+  invalid_quantity=160
+  invalid_unit_price=104
+  short_row:10=10
+  short_row:11=16
+  short_row:4=3
+  short_row:5=8
+  short_row:6=7
+  short_row:7=8
+  short_row:8=6
+  short_row:9=4
+  too_late:1020m=2
+  too_late:1080m=4
+  too_late:1140m=5
+  too_late:1200m=2
+  too_late:120m=2
+  too_late:1260m=3
+  too_late:1320m=2
+  too_late:1380m=6
+  too_late:1440m=1
+  too_late:1560m=2
+  too_late:1620m=2
+  too_late:1680m=4
+  too_late:1740m=4
+  too_late:1800m=7
+  too_late:180m=5
+  too_late:240m=5
+  too_late:300m=3
+  too_late:360m=3
+  too_late:420m=4
+  too_late:480m=4
+  too_late:540m=6
+  too_late:600m=3
+  too_late:660m=3
+  too_late:720m=5
+  too_late:780m=4
+  too_late:840m=1
+  too_late:900m=3
+  too_late:960m=3
+  unknown_product_id=75
+raw_events_in_db=28997
+quarantine_in_db=696
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=2000 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_2000
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~2000 events/s
+Ctrl-C to stop.
+
+  50 batches, 4039 rows, 2,000 events/s so far
+  100 batches, 7998 rows, 2,000 events/s so far
+  150 batches, 12237 rows, 2,000 events/s so far
+  200 batches, 16411 rows, 2,000 events/s so far
+  250 batches, 20547 rows, 2,000 events/s so far
+  300 batches, 24853 rows, 2,000 events/s so far
+  350 batches, 28935 rows, 2,000 events/s so far
+  400 batches, 32956 rows, 2,000 events/s so far
+  450 batches, 37071 rows, 2,000 events/s so far
+  500 batches, 41028 rows, 2,000 events/s so far
+  550 batches, 44857 rows, 2,000 events/s so far
+  600 batches, 48990 rows, 2,000 events/s so far
+  650 batches, 53289 rows, 2,000 events/s so far
+  700 batches, 57291 rows, 2,000 events/s so far
+
+achieved 2,000 events/s against a target of 2000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+
+733 file(s), 60016 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            41.05%    546MiB / 4GiB         13.33%
+kloudkart_analytics   4.73%     44.27MiB / 15.47GiB   0.28%
+ raw_events | quarantine_rows | batches | p50_s | p95_s  | worst_s 
+------------+-----------------+---------+-------+--------+---------
+      57879 |            1544 |      39 | 7.234 | 10.993 |  11.343
+(1 row)
+
+files=733 lines_read=60735 headers=719
+valid_feed_rows=58472 distinct_keys=57879 duplicate_keys=593
+quarantine_feed_rows=1544
+  invalid_event_time=202
+  invalid_product_id=233
+  invalid_quantity=301
+  invalid_unit_price=239
+  short_row:10=21
+  short_row:11=17
+  short_row:4=21
+  short_row:5=29
+  short_row:6=22
+  short_row:7=20
+  short_row:8=19
+  short_row:9=18
+  too_late:1020m=14
+  too_late:1080m=11
+  too_late:1140m=9
+  too_late:1200m=3
+  too_late:120m=8
+  too_late:1260m=12
+  too_late:1320m=8
+  too_late:1380m=6
+  too_late:1440m=9
+  too_late:1500m=12
+  too_late:1560m=8
+  too_late:1620m=5
+  too_late:1680m=5
+  too_late:1740m=9
+  too_late:1800m=8
+  too_late:180m=5
+  too_late:240m=9
+  too_late:300m=7
+  too_late:360m=7
+  too_late:420m=4
+  too_late:480m=8
+  too_late:540m=9
+  too_late:600m=10
+  too_late:660m=6
+  too_late:720m=5
+  too_late:780m=6
+  too_late:840m=8
+  too_late:900m=7
+  too_late:960m=5
+  unknown_product_id=179
+raw_events_in_db=57879
+quarantine_in_db=1544
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK
+
+==========================================
+STEP rate=4000 events/s
+==========================================
+NOTICE:  drop cascades to view quarantine_health
+cohort   : load_4000
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, paced to ~4000 events/s
+Ctrl-C to stop.
+
+  50 batches, 3942 rows, 4,000 events/s so far
+  100 batches, 8272 rows, 4,000 events/s so far
+  150 batches, 12407 rows, 4,000 events/s so far
+  200 batches, 16545 rows, 4,000 events/s so far
+  250 batches, 20654 rows, 4,000 events/s so far
+  300 batches, 24878 rows, 4,000 events/s so far
+  350 batches, 28850 rows, 4,000 events/s so far
+  400 batches, 32651 rows, 4,000 events/s so far
+  450 batches, 36848 rows, 4,000 events/s so far
+  500 batches, 40959 rows, 4,000 events/s so far
+  550 batches, 44733 rows, 4,000 events/s so far
+  600 batches, 48733 rows, 4,000 events/s so far
+  650 batches, 53040 rows, 4,000 events/s so far
+  700 batches, 57046 rows, 4,000 events/s so far
+  750 batches, 61001 rows, 4,000 events/s so far
+  800 batches, 64982 rows, 4,000 events/s so far
+  850 batches, 69033 rows, 4,000 events/s so far
+  900 batches, 72745 rows, 4,000 events/s so far
+  950 batches, 77092 rows, 4,000 events/s so far
+  1000 batches, 81122 rows, 4,000 events/s so far
+  1050 batches, 85179 rows, 4,000 events/s so far
+  1100 batches, 89158 rows, 4,000 events/s so far
+  1150 batches, 93360 rows, 4,000 events/s so far
+  1200 batches, 97541 rows, 4,000 events/s so far
+  1250 batches, 101426 rows, 4,000 events/s so far
+  1300 batches, 105195 rows, 4,000 events/s so far
+  1350 batches, 109294 rows, 4,000 events/s so far
+  1400 batches, 113294 rows, 4,000 events/s so far
+  1450 batches, 117198 rows, 4,000 events/s so far
+
+achieved 4,000 events/s against a target of 4000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+
+1486 file(s), 120033 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+NAME                  CPU %     MEM USAGE / LIMIT     MEM %
+5b-spark-1            36.18%    706.7MiB / 4GiB       17.25%
+kloudkart_analytics   4.25%     48.48MiB / 15.47GiB   0.31%
+ raw_events | quarantine_rows | batches | p50_s  | p95_s  | worst_s 
+------------+-----------------+---------+--------+--------+---------
+     115796 |            3047 |      76 | 25.566 | 45.945 |  48.827
+(1 row)
+
+files=1486 lines_read=121488 headers=1455
+valid_feed_rows=116986 distinct_keys=115796 duplicate_keys=1190
+quarantine_feed_rows=3047
+  invalid_event_time=371
+  invalid_product_id=522
+  invalid_quantity=615
+  invalid_unit_price=402
+  short_row:10=33
+  short_row:11=49
+  short_row:4=37
+  short_row:5=38
+  short_row:6=39
+  short_row:7=38
+  short_row:8=32
+  short_row:9=37
+  too_late:1020m=14
+  too_late:1080m=13
+  too_late:1140m=27
+  too_late:1200m=9
+  too_late:120m=13
+  too_late:1260m=12
+  too_late:1320m=27
+  too_late:1380m=20
+  too_late:1440m=17
+  too_late:1500m=13
+  too_late:1560m=14
+  too_late:1620m=14
+  too_late:1679m=1
+  too_late:1680m=20
+  too_late:1740m=14
+  too_late:1800m=16
+  too_late:180m=18
+  too_late:240m=21
+  too_late:300m=15
+  too_late:360m=10
+  too_late:420m=18
+  too_late:480m=17
+  too_late:540m=21
+  too_late:600m=14
+  too_late:660m=17
+  too_late:720m=16
+  too_late:780m=10
+  too_late:840m=15
+  too_late:900m=16
+  too_late:960m=16
+  unknown_product_id=366
+raw_events_in_db=115796
+quarantine_in_db=3047
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK

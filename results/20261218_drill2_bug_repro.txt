@@ -1,0 +1,69 @@
+=== Drill 2 Bug Reproduction (2026-12-18T08:13:34Z) ===
+NOTICE:  drop cascades to view quarantine_health
+cohort   : drill2_pre
+landing  : /opt/kloudkart/landing
+duration : 20 min, a batch every 2s
+Ctrl-C to stop.
+
+  events_000002_20261218T081356.csv  (97 rows)
+  events_000003_20261218T081358.csv  (45 rows)
+  events_000004_20261218T081400.csv  (83 rows)
+
+3 file(s), 225 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+ batch_id |            batch_file             
+----------+-----------------------------------
+        0 | events_000002_20261218T081356.csv
+(1 row)
+
+--- Running migrate-scoreboard and switching to new checkpoint ---
+DRILL2 MIGRATION OK old_rows=11 old_events=95 new_rows=11 new_events=95
+cohort   : drill2_post
+landing  : /opt/kloudkart/landing
+duration : 20 min, a batch every 2s
+Ctrl-C to stop.
+
+  events_000006_20261218T081431.csv  (56 rows)
+  events_000007_20261218T081433.csv  (97 rows)
+
+2 file(s), 153 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Stream log after switch ---
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1038, in send_command
+    response = connection.send_command(command)
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/clientserver.py", line 566, in send_command
+    raise Py4JNetworkError(
+py4j.protocol.Py4JNetworkError: Error while sending or receiving
+Traceback (most recent call last):
+  File "/opt/kloudkart/jobs/pipeline.py", line 785, in <module>
+    sys.exit(main())
+  File "/opt/kloudkart/jobs/pipeline.py", line 779, in main
+    return args.func(args)
+  File "/opt/kloudkart/jobs/pipeline.py", line 399, in stream_command
+    query.awaitTermination()
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/streaming/query.py", line 225, in awaitTermination
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1362, in __call__
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/errors/exceptions/captured.py", line 263, in deco
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/protocol.py", line 335, in get_return_value
+py4j.protocol.Py4JError: An error occurred while calling o44.awaitTermination
+--- processed_batches after switch ---
+ batch_id |            batch_file             
+----------+-----------------------------------
+        0 | events_000002_20261218T081356.csv
+(1 row)
+
+RECONCILIATION FAILED: raw event count differs
+files=5 lines_read=383 headers=5
+valid_feed_rows=374 distinct_keys=374 duplicate_keys=0
+quarantine_feed_rows=4
+  invalid_product_id=1
+  short_row:5=1
+  too_late:1260m=1
+  unknown_product_id=1
+raw_events_in_db=95
+quarantine_in_db=2
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0

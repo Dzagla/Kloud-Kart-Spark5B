@@ -1,0 +1,97 @@
+=== Drill 2: Fixed Switch-Over Proof (2026-12-18T08:43:49Z) ===
+Baseline before Drill 2:
+    run_id    | batches | max_batch 
+--------------+---------+-----------
+ 6ce228ff554b |      12 |        11
+(1 row)
+
+ raw_events 
+------------
+       2985
+(1 row)
+
+ scoreboard_rows | scoreboard_events 
+-----------------+-------------------
+              79 |              2985
+(1 row)
+
+--- Preserving old checkpoint & running migrate-scoreboard ---
+DRILL2 MIGRATION OK old_rows=79 old_events=2985 new_rows=79 new_events=2985
+--- Starting stream on NEW checkpoint /opt/kloudkart/checkpoints/drill2_new ---
+--- Landing 5 NEW files AFTER switch-over ---
+cohort   : drill2_post
+landing  : /opt/kloudkart/landing
+duration : 20 min, a batch every 2s
+Ctrl-C to stop.
+
+  events_000044_20261218T084418.csv  (56 rows)
+  events_000045_20261218T084420.csv  (97 rows)
+  events_000046_20261218T084422.csv  (73 rows)
+  events_000047_20261218T084424.csv  (105 rows)
+  events_000048_20261218T084426.csv  (73 rows)
+
+5 file(s), 404 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Waiting for new checkpoint to process all new files ---
+--- New checkpoint stream log ---
+run=2833c77e4bc0 batch=0 file=multi:events_000002_20261218T084235.csv,events_000003_20261218T084236.csv,events_000004_20261218T084236.csv,events_000005_20261218T084237.csv,events_000006_20261218T084237.csv lines=491 headers=5 valid=470 quarantined=16 inserted=0
+run=2833c77e4bc0 batch=1 file=multi:events_000007_20261218T084237.csv,events_000008_20261218T084238.csv,events_000009_20261218T084239.csv,events_000010_20261218T084239.csv,events_000011_20261218T084239.csv lines=443 headers=5 valid=424 quarantined=14 inserted=0
+run=2833c77e4bc0 batch=2 file=multi:events_000012_20261218T084240.csv,events_000013_20261218T084240.csv,events_000014_20261218T084240.csv,events_000015_20261218T084241.csv,events_000016_20261218T084241.csv lines=351 headers=5 valid=336 quarantined=10 inserted=0
+run=2833c77e4bc0 batch=3 file=multi:events_000017_20261218T084241.csv,events_000018_20261218T084242.csv,events_000019_20261218T084242.csv,events_000020_20261218T084242.csv,events_000021_20261218T084243.csv lines=317 headers=5 valid=306 quarantined=6 inserted=0
+run=2833c77e4bc0 batch=4 file=multi:events_000022_20261218T084243.csv,events_000023_20261218T084243.csv,events_000024_20261218T084243.csv,events_000025_20261218T084244.csv,events_000026_20261218T084244.csv lines=328 headers=5 valid=315 quarantined=8 inserted=0
+run=2833c77e4bc0 batch=5 file=multi:events_000027_20261218T084245.csv,events_000028_20261218T084245.csv,events_000029_20261218T084245.csv,events_000030_20261218T084246.csv,events_000031_20261218T084246.csv lines=417 headers=5 valid=404 quarantined=8 inserted=0
+run=2833c77e4bc0 batch=6 file=multi:events_000032_20261218T084247.csv,events_000033_20261218T084247.csv,events_000034_20261218T084247.csv,events_000035_20261218T084248.csv,events_000036_20261218T084248.csv lines=372 headers=5 valid=358 quarantined=9 inserted=0
+run=2833c77e4bc0 batch=7 file=multi:events_000037_20261218T084248.csv,events_000038_20261218T084249.csv,events_000039_20261218T084249.csv,events_000040_20261218T084250.csv,events_000041_20261218T084250.csv lines=379 headers=5 valid=359 quarantined=15 inserted=0
+run=2833c77e4bc0 batch=8 file=events_000042_20261218T084250.csv lines=48 headers=1 valid=45 quarantined=2 inserted=0
+run=2833c77e4bc0 batch=9 file=multi:events_000044_20261218T084418.csv,events_000045_20261218T084420.csv,events_000046_20261218T084422.csv,events_000047_20261218T084424.csv,events_000048_20261218T084426.csv lines=409 headers=5 valid=397 quarantined=7 inserted=397
+--- processed_batches showing BOTH run_ids cleanly coexisting ---
+    run_id    | min_b | max_b | batches | valid_rows 
+--------------+-------+-------+---------+------------
+ 6ce228ff554b |     0 |    11 |      12 |       3017
+ 2833c77e4bc0 |     0 |     9 |      10 |       3414
+(2 rows)
+
+ raw_events 
+------------
+       3382
+(1 row)
+
+ scoreboard_rows | scoreboard_events |  revenue  
+-----------------+-------------------+-----------
+             101 |              3382 | 179584.70
+(1 row)
+
+files=46 lines_read=3555 headers=46
+valid_feed_rows=3414 distinct_keys=3382 duplicate_keys=32
+quarantine_feed_rows=95
+  invalid_event_time=9
+  invalid_product_id=14
+  invalid_quantity=13
+  invalid_unit_price=13
+  short_row:11=1
+  short_row:5=1
+  short_row:6=1
+  short_row:7=1
+  short_row:8=1
+  too_late:1380m=2
+  too_late:1440m=1
+  too_late:1500m=1
+  too_late:1560m=2
+  too_late:1680m=1
+  too_late:1800m=1
+  too_late:240m=1
+  too_late:300m=1
+  too_late:360m=1
+  too_late:420m=1
+  too_late:600m=1
+  too_late:660m=1
+  too_late:720m=1
+  too_late:780m=1
+  too_late:840m=3
+  too_late:900m=1
+  unknown_product_id=21
+raw_events_in_db=3382
+quarantine_in_db=183
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK

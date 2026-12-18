@@ -1,0 +1,167 @@
+=== Drill 1: Real Mid-Batch Kill (2026-12-18T08:42:06Z) ===
+Machine: Spark 2 CPUs / 4 GB, LANDING_DIR=spark_landing_v3, CHECKPOINT_DIR=spark_checkpoints_v3
+DROP TABLE
+NOTICE:  drop cascades to view quarantine_health
+DROP TABLE
+DROP TABLE
+DROP TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE INDEX
+CREATE INDEX
+CREATE TABLE
+CREATE TABLE
+CREATE INDEX
+CREATE VIEW
+--- Waiting for Streaming started ---
+--- Starting 200/s burst for 30s ---
+--- Waiting until >= 5 batches commit before killing mid-burst ---
+--- Snapshot IMMEDIATELY BEFORE kill ---
+    run_id    | min_b | max_b | batches 
+--------------+-------+-------+---------
+ 6ce228ff554b |     0 |     5 |       6
+(1 row)
+
+ raw_events 
+------------
+        955
+(1 row)
+
+ scoreboard_events 
+-------------------
+               955
+(1 row)
+
+26/12/18 08:42:42 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 1000 milliseconds, but spent 6114 milliseconds
+run=6ce228ff554b batch=1 file=multi:events_000003_20261218T084236.csv,events_000004_20261218T084236.csv lines=226 headers=2 valid=215 quarantined=9 inserted=215
+26/12/18 08:42:43 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 1000 milliseconds, but spent 1025 milliseconds
+run=6ce228ff554b batch=2 file=multi:events_000005_20261218T084237.csv,events_000006_20261218T084237.csv lines=164 headers=2 valid=157 quarantined=5 inserted=157
+26/12/18 08:42:44 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 1000 milliseconds, but spent 1044 milliseconds
+run=6ce228ff554b batch=3 file=multi:events_000007_20261218T084237.csv,events_000008_20261218T084238.csv lines=231 headers=2 valid=223 quarantined=6 inserted=223
+run=6ce228ff554b batch=4 file=multi:events_000009_20261218T084239.csv,events_000010_20261218T084239.csv lines=145 headers=2 valid=138 quarantined=5 inserted=132
+run=6ce228ff554b batch=5 file=multi:events_000011_20261218T084239.csv,events_000012_20261218T084240.csv lines=141 headers=2 valid=134 quarantined=5 inserted=134
+run=6ce228ff554b batch=6 file=multi:events_000013_20261218T084240.csv,events_000014_20261218T084240.csv lines=113 headers=2 valid=108 quarantined=3 inserted=106
+26/12/18 08:42:48 WARN ProcessingTimeExecutor: Current batch is falling behind. The trigger interval is 1000 milliseconds, but spent 1440 milliseconds
+--- Executing: docker compose kill spark at 2026-12-18T08:42:49Z ---
+ Container 5b-spark-1 Killing 
+ Container 5b-spark-1 Killed 
+--- Snapshot IMMEDIATELY AFTER kill ---
+    run_id    | min_b | max_b | batches 
+--------------+-------+-------+---------
+ 6ce228ff554b |     0 |     8 |       9
+(1 row)
+
+ raw_events 
+------------
+       1310
+(1 row)
+
+ scoreboard_events 
+-------------------
+              1310
+(1 row)
+
+--- Restarting spark container and inspecting checkpoint offsets vs commits ---
+ Container kloudkart_analytics Running 
+ Container kloudkart_analytics Waiting 
+ Container kloudkart_analytics Healthy 
+ Container 5b-spark-1 Starting 
+ Container 5b-spark-1 Started 
+run_id:
+6ce228ff554b
+offsets:
+0
+1
+2
+3
+4
+5
+6
+7
+8
+commits:
+0
+1
+2
+3
+4
+5
+6
+7
+8
+--- Recovering stream with SAME checkpoint ---
+--- Testing duplicate-stream guard (expect refusal) ---
+Traceback (most recent call last):
+  File "/opt/kloudkart/jobs/pipeline.py", line 838, in <module>
+    sys.exit(main())
+  File "/opt/kloudkart/jobs/pipeline.py", line 832, in main
+    return args.func(args)
+  File "/opt/kloudkart/jobs/pipeline.py", line 406, in stream_command
+    from pyspark.sql import SparkSession
+ModuleNotFoundError: No module named 'pyspark'
+--- Waiting for recovery stream to finish draining all files ---
+--- Recovery stream log (tail) ---
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/clientserver.py", line 566, in send_command
+    raise Py4JNetworkError(
+py4j.protocol.Py4JNetworkError: Error while sending or receiving
+Traceback (most recent call last):
+  File "/opt/kloudkart/jobs/pipeline.py", line 838, in <module>
+    sys.exit(main())
+  File "/opt/kloudkart/jobs/pipeline.py", line 832, in main
+    return args.func(args)
+  File "/opt/kloudkart/jobs/pipeline.py", line 438, in stream_command
+    query.awaitTermination()
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/sql/streaming/query.py", line 225, in awaitTermination
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/java_gateway.py", line 1362, in __call__
+  File "/opt/spark/python/lib/pyspark.zip/pyspark/errors/exceptions/captured.py", line 263, in deco
+  File "/opt/spark/python/lib/py4j-0.10.9.9-src.zip/py4j/protocol.py", line 335, in get_return_value
+py4j.protocol.Py4JError: An error occurred while calling o44.awaitTermination
+--- Final Drill 1 DB State & Reconciliation ---
+    run_id    | min_b | max_b | batches 
+--------------+-------+-------+---------
+ 6ce228ff554b |     0 |    11 |      12
+(1 row)
+
+ raw_events 
+------------
+       2985
+(1 row)
+
+ scoreboard_events 
+-------------------
+              2985
+(1 row)
+
+files=41 lines_read=3146 headers=41
+valid_feed_rows=3017 distinct_keys=2985 duplicate_keys=32
+quarantine_feed_rows=88
+  invalid_event_time=9
+  invalid_product_id=13
+  invalid_quantity=13
+  invalid_unit_price=13
+  short_row:11=1
+  short_row:6=1
+  short_row:7=1
+  short_row:8=1
+  too_late:1380m=2
+  too_late:1440m=1
+  too_late:1560m=2
+  too_late:1680m=1
+  too_late:1800m=1
+  too_late:240m=1
+  too_late:300m=1
+  too_late:420m=1
+  too_late:600m=1
+  too_late:660m=1
+  too_late:720m=1
+  too_late:780m=1
+  too_late:840m=3
+  too_late:900m=1
+  unknown_product_id=18
+raw_events_in_db=2985
+quarantine_in_db=88
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK

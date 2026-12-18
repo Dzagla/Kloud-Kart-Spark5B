@@ -4,6 +4,7 @@ import csv
 import os
 import sys
 import time
+import uuid
 import datetime as dt
 from pathlib import Path
 
@@ -35,6 +36,7 @@ EVENT_TYPES = {
 }
 
 LATE_THRESHOLD_MINUTES = 30
+FUTURE_SKEW_MINUTES = 5
 
 
 def pg_conn():
@@ -142,6 +144,8 @@ def parse_row(raw_text: str, source_file: str, landing_time) -> tuple[Optional[l
         return None, "invalid_event_time"
 
     reference_time = landing_time or dt.datetime.now(dt.timezone.utc)
+    if parsed_time - reference_time > dt.timedelta(minutes=FUTURE_SKEW_MINUTES):
+        return None, f"future_timestamp:{int((parsed_time - reference_time).total_seconds() // 60)}m"
     age = reference_time - parsed_time
     if age > dt.timedelta(minutes=LATE_THRESHOLD_MINUTES):
         return None, f"too_late:{int(age.total_seconds() / 60)}m"
@@ -191,7 +195,20 @@ def parse_row(raw_text: str, source_file: str, landing_time) -> tuple[Optional[l
     ], None
 
 
-def process_stream_batch(batch_df, batch_id: int):
+def _ensure_checkpoint_run_id(checkpoint_dir: str) -> str:
+    cp_path = Path(checkpoint_dir)
+    cp_path.mkdir(parents=True, exist_ok=True)
+    run_id_file = cp_path / ".kloudkart_run_id"
+    if run_id_file.exists():
+        value = run_id_file.read_text(encoding="utf-8").strip()
+        if value:
+            return value
+    value = uuid.uuid4().hex[:12]
+    run_id_file.write_text(value, encoding="utf-8")
+    return value
+
+
+def process_stream_batch(batch_df, batch_id: int, run_id: str):
     import psycopg
 
     rows = batch_df.select("value", "_source_file").collect()
@@ -215,7 +232,6 @@ def process_stream_batch(batch_df, batch_id: int):
                 )
             )
     landed_at = min(landed_times) if landed_times else None
-    queryable_at = dt.datetime.now(dt.timezone.utc)
 
     valid_rows = []
     quarantine_rows = []
@@ -249,16 +265,16 @@ def process_stream_batch(batch_df, batch_id: int):
                 cur.execute(
                     """
                     INSERT INTO processed_batches
-                        (batch_id, batch_file, landed_at, queryable_at, raw_lines,
+                        (run_id, batch_id, batch_file, landed_at, queryable_at, raw_lines,
                          valid_rows, quarantine_rows, duplicate_rows)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
-                    ON CONFLICT (batch_id) DO NOTHING
+                    VALUES (%s, %s, %s, %s, clock_timestamp(), %s, %s, %s, %s)
+                    ON CONFLICT (run_id, batch_id) DO NOTHING
                     """,
                     (
+                        run_id,
                         batch_id,
                         batch_file,
                         landed_at,
-                        queryable_at,
                         len(rows),
                         len(valid_rows),
                         len(quarantine_rows),
@@ -339,19 +355,23 @@ def process_stream_batch(batch_df, batch_id: int):
                             copy.write_row(item)
 
                 duplicates = len(valid_rows) - inserted_count
-                cur.execute(
-                    "UPDATE processed_batches SET duplicate_rows=%s WHERE batch_id=%s",
-                    (max(0, duplicates), batch_id),
-                )
-
                 cur.execute("DROP TABLE IF EXISTS staging_raw")
                 cur.execute("DROP TABLE IF EXISTS inserted_events")
+                cur.execute(
+                    """
+                    UPDATE processed_batches
+                    SET duplicate_rows = %s,
+                        queryable_at = clock_timestamp()
+                    WHERE run_id = %s AND batch_id = %s
+                    """,
+                    (max(0, duplicates), run_id, batch_id),
+                )
         conn.commit()
     finally:
         conn.close()
 
     print(
-        f"batch={batch_id} file={batch_file} lines={len(rows)} "
+        f"run={run_id} batch={batch_id} file={batch_file} lines={len(rows)} "
         f"headers={header_rows} valid={len(valid_rows)} "
         f"quarantined={len(quarantine_rows)} inserted={inserted_count}",
         flush=True,
@@ -359,14 +379,32 @@ def process_stream_batch(batch_df, batch_id: int):
 
 
 def stream_command(args):
-    from pyspark.sql import SparkSession
-    from pyspark.sql.functions import input_file_name
+    import fcntl
 
     landing_dir = os.environ.get("LANDING_DIR", "/opt/kloudkart/landing")
     checkpoint_dir = (
         args.checkpoint_dir
         or os.environ.get("CHECKPOINT_DIR", "/opt/kloudkart/checkpoints")
     )
+    run_id = _ensure_checkpoint_run_id(checkpoint_dir)
+
+    lock_path = Path(checkpoint_dir) / ".stream.lock"
+    lock_fh = lock_path.open("w", encoding="utf-8")
+    try:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError:
+        lock_fh.close()
+        print(
+            f"ERROR: another stream already holds {lock_path}; refusing concurrent start.",
+            file=sys.stderr,
+            flush=True,
+        )
+        return 1
+    lock_fh.write(f"pid={os.getpid()} run_id={run_id}\n")
+    lock_fh.flush()
+
+    from pyspark.sql import SparkSession
+    from pyspark.sql.functions import input_file_name
 
     spark = (
         SparkSession.builder.appName("KloudKart-Shopper-Events")
@@ -384,19 +422,23 @@ def stream_command(args):
         .withColumn("_source_file", input_file_name())
     )
 
-    query = (
-        stream.writeStream
-        .foreachBatch(process_stream_batch)
-        .option("checkpointLocation", checkpoint_dir)
-        .trigger(processingTime=f"{args.trigger_seconds} seconds")
-        .start()
-    )
-    print(
-        f"Streaming started: landing={landing_dir} checkpoint={checkpoint_dir} "
-        f"trigger={args.trigger_seconds}s maxFiles={args.max_files_per_trigger}",
-        flush=True,
-    )
-    query.awaitTermination()
+    try:
+        query = (
+            stream.writeStream
+            .foreachBatch(lambda df, bid: process_stream_batch(df, bid, run_id))
+            .option("checkpointLocation", checkpoint_dir)
+            .trigger(processingTime=f"{args.trigger_seconds} seconds")
+            .start()
+        )
+        print(
+            f"Streaming started: run_id={run_id} landing={landing_dir} checkpoint={checkpoint_dir} "
+            f"trigger={args.trigger_seconds}s maxFiles={args.max_files_per_trigger}",
+            flush=True,
+        )
+        query.awaitTermination()
+    finally:
+        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+        lock_fh.close()
 
 
 def migrate_scoreboard_command(args):
@@ -634,24 +676,33 @@ def _check_freshness_once(args) -> bool:
 
     batch_latency_s = float(newest[3] or 0.0) if newest else None
     batch_file = newest[0] if newest else None
+    last_queryable_at = newest[2] if newest else None
 
     if batch_latency_s is None and pending_count == 0:
         print(f"{now.isoformat()} freshness=UNKNOWN no batches processed and no pending files", flush=True)
         return False
 
-    effective_lag_s = max(batch_latency_s or 0.0, oldest_pending_age_s)
+    # Avoid staying stuck in BREACH indefinitely after a single slow batch if the backlog
+    # is fully drained (pending_count == 0) and the feed has been quiet past idle_clear_seconds.
+    recent_batch_lag_s = batch_latency_s or 0.0
+    if pending_count == 0 and last_queryable_at is not None:
+        if (now - last_queryable_at).total_seconds() > args.idle_clear_seconds:
+            recent_batch_lag_s = 0.0
+
+    effective_lag_s = max(recent_batch_lag_s, oldest_pending_age_s)
     breached = effective_lag_s > args.threshold_seconds
-    status = "BREACH" if breached else "CLEAR"
+    warning = (not breached) and (effective_lag_s > args.warning_seconds)
+    status = "BREACH" if breached else ("WARNING" if warning else "CLEAR")
     lag_source = (
         f"pending_file={oldest_pending_file} pending_count={pending_count} pending_age={oldest_pending_age_s:.3f}s"
-        if oldest_pending_age_s > (batch_latency_s or 0.0)
+        if oldest_pending_age_s > recent_batch_lag_s
         else f"file={batch_file}"
     )
     print(
         f"{now.isoformat()} freshness={status} landed_to_queryable={effective_lag_s:.3f}s "
         f"(last_batch={f'{batch_latency_s:.3f}s' if batch_latency_s is not None else 'none'}, "
         f"pending_files={pending_count}, oldest_pending={oldest_pending_age_s:.3f}s) "
-        f"threshold={args.threshold_seconds}s {lag_source}",
+        f"warning={args.warning_seconds}s threshold={args.threshold_seconds}s {lag_source}",
         flush=True,
     )
 
@@ -759,6 +810,8 @@ def main():
 
     alert = sub.add_parser("alert")
     alert.add_argument("--threshold-seconds", type=float, default=30.0)
+    alert.add_argument("--warning-seconds", type=float, default=20.0)
+    alert.add_argument("--idle-clear-seconds", type=float, default=60.0)
     alert.add_argument(
         "--state-file",
         default="/opt/kloudkart/checkpoints/freshness_alert_state",

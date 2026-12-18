@@ -1,0 +1,71 @@
+=== Final Verification (2026-12-18T09:20:02Z) ===
+Machine: Host i7-1165G7 31.7GB RAM, Spark 2 CPUs / 4 GB
+NOTICE:  drop cascades to view quarantine_health
+cohort   : cohort_1
+landing  : /opt/kloudkart/landing
+duration : 0.5 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_000002_20261218T092016.csv  (106 rows)
+  events_000003_20261218T092019.csv  (95 rows)
+  events_000004_20261218T092022.csv  (62 rows)
+  events_000005_20261218T092025.csv  (81 rows)
+  events_000006_20261218T092028.csv  (70 rows)
+  events_000007_20261218T092031.csv  (87 rows)
+  events_000008_20261218T092034.csv  (53 rows)
+  events_000009_20261218T092037.csv  (83 rows)
+  events_000010_20261218T092040.csv  (112 rows)
+  events_000011_20261218T092043.csv  (102 rows)
+
+10 file(s), 851 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Before replay ---
+ raw_events 
+------------
+        831
+(1 row)
+
+ scoreboard_events | revenue  
+-------------------+----------
+               831 | 53248.46
+(1 row)
+
+re-uploading 5 file(s) that already landed once
+  events_000007_20261218T092031.csv  ->  events_000012_20261218T092053.csv
+  events_000008_20261218T092034.csv  ->  events_000013_20261218T092053.csv
+  events_000009_20261218T092037.csv  ->  events_000014_20261218T092054.csv
+  events_000010_20261218T092040.csv  ->  events_000015_20261218T092054.csv
+  events_000011_20261218T092043.csv  ->  events_000016_20261218T092055.csv
+--- After replay ---
+ raw_events 
+------------
+        831
+(1 row)
+
+ scoreboard_events | revenue  
+-------------------+----------
+               831 | 53248.46
+(1 row)
+
+2026-12-18T09:21:06.697138+00:00 freshness=CLEAR landed_to_queryable=3.081s (last_batch=3.081s, pending_files=0, oldest_pending=0.000s) warning=20.0s threshold=30.0s file=events_000016_20261218T092055.csv
+quarantine_classes=5
+  invalid_product_id: rows=6 files=4 latest=2026-12-18 09:20:54.242421+00:00
+  invalid_unit_price: rows=5 files=5 latest=2026-12-18 09:20:57.170456+00:00
+  too_late: rows=5 files=5 latest=2026-12-18 09:20:57.170456+00:00
+  invalid_quantity: rows=5 files=5 latest=2026-12-18 09:20:55.153740+00:00
+  short_row: rows=2 files=2 latest=2026-12-18 09:20:56.184148+00:00
+files=15 lines_read=1303 headers=15
+valid_feed_rows=1265 distinct_keys=831 duplicate_keys=434
+quarantine_feed_rows=23
+  invalid_product_id=6
+  invalid_quantity=5
+  invalid_unit_price=5
+  short_row:9=2
+  too_late:1140m=1
+  too_late:1800m=2
+  too_late:660m=2
+raw_events_in_db=831
+quarantine_in_db=23
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK

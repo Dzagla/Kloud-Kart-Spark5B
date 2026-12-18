@@ -1,85 +1,54 @@
-# Post-mortem: Reconciliation backlog incident
+# Post-mortem: Drill 1 — Mid-batch container kill during burst
 
-**Severity:** High data freshness impact; no confirmed loss
+**Incident Date:** 2026-12-18  
+**Severity:** High availability interruption; zero data loss and zero double-counting  
+**Evidence:** [results/20261218_drill1_real_kill.txt](results/20261218_drill1_real_kill.txt)
 
-## Timeline
+## Timeline (UTC, 2026-12-18)
 
-| Time | Event |
+| Timestamp | Event |
 |---|---|
-| 10:14 | A 10-minute capture created 200 backlog files |
-| 10:54 | The initial stream restart encountered a column-name defect and stopped |
-| 10:55 | The stream restart used file landing times and began processing |
-| 11:30 | Reconciliation found 15,064 raw events and 266 scoreboard rows exactly matched |
-| 11:30 | Freshness alert fired at 2874.924 seconds for the backlog |
-| 11:31 | A 3-minute live feed started |
-| 11:47 | Freshness alert cleared at 7.113 seconds |
-| 11:48 | A replay of 130 files began |
-| 11:50 | Replay processing and repeated reconciliation confirmed stable raw and scoreboard counts |
-| 14:18 | Drill 1 baseline: 46,737 raw events, 237 scoreboard rows, 1,214 quarantined rows |
-| 14:19 | A live Spark stream started with the existing checkpoint and began a one-minute burst |
-| 14:19 | Spark exited on concurrent streaming checkpoint update at offset 68 |
-| 14:20 | The stream was restarted from the existing checkpoint |
-| 14:39 | A 2,000-events/s burst began for the stronger restart test |
-| 14:40 | Spark exited on concurrent update while listing 1,070 files |
-| 14:41 | The stream was restarted with the same checkpoint |
-| 14:42 | Spark detected concurrent checkpoint update for micro-batch 88 and exited |
-| 14:43 | Final reconciliation found 82,123 distinct feed keys, 82,123 raw events, and no scoreboard mismatch |
-| 15:42 | Drill 2 baseline was 82,123 raw and scoreboard events |
-| 15:42 | The old checkpoint was preserved and the old scoreboard was snapshotted |
-| 15:42 | The scoreboard was rebuilt from raw history with purchase revenue |
-| 15:43 | A new checkpoint started for the changed aggregation |
-| 15:44 | Final reconciliation found 82,123 raw and scoreboard events with no mismatch |
-| 15:56 | Cold restart stopped and started PostgreSQL and Spark; both became healthy |
-| 15:56 | Cold-run reconciliation found 82,123 raw events and no scoreboard mismatch |
-| 15:56 | Freshness alert remained in breach for the accumulated backlog |
-| 15:57 | Stream restart command reached `Streaming started` and was stopped after startup validation |
+| `2026-12-18T08:42:06Z` | Clean Drill 1 setup started (`spark_landing_v3`, `spark_checkpoints_v3`, `2 CPUs / 4 GB`) |
+| `2026-12-18T08:42:35Z` | Live stream started (`run_id=6ce228ff554b`, 1s trigger, 2 files/trigger) and 200/s burst began |
+| `2026-12-18T08:42:48Z` | Pre-kill snapshot: 6 batches (`batch_id` 0–5) committed, `955` raw events, `955` scoreboard events; batch 6 finished and Spark began falling behind (`1440 ms` trigger spend) |
+| `2026-12-18T08:42:49Z` | **Fault injected:** `docker compose kill spark` sent `SIGKILL` to the Spark container mid-burst |
+| `2026-12-18T08:42:50Z` | Immediate post-kill DB check: `9` batches (`batch_id` 0–8) committed, `1,310` raw events, `1,310` scoreboard events (`batches` 0–8 also present in `checkpoints/offsets/` and `checkpoints/commits/`) |
+| `2026-12-18T08:42:55Z` | `docker compose up -d spark` restarted the container; preserved checkpoint verified (`run_id=6ce228ff554b`, offsets `0..8`, commits `0..8`) |
+| `2026-12-18T08:43:00Z` | Stream recovered on the **same checkpoint** (`maxFilesPerTrigger=10`) to drain the remaining 25+ queued files (`41` total landed before kill) |
+| `2026-12-18T08:43:15Z` | Recovery finished draining batches `9–11`; `reconcile` returned `RECONCILIATION OK` (`2,985` distinct feed keys = `2,985` raw events = `2,985` scoreboard events; `88` quarantined) |
 
 ## Detection
 
-The batch logs showed a stream failure, and reconciliation plus the freshness alert detected stale data. Detection occurred at the first failed batch or alert check.
+- **How detected:** Immediate container exit observed from `docker compose kill spark` / `docker compose ps`, plus `pipeline.py alert` detecting unprocessed files aging past 30s if the stream stays down.
+- **Detection time:** ~1 second for direct process exit (or `<= 10 seconds` under automated `alert --interval-seconds 10` polling once pending files age past threshold).
+- **Time to recover:** ~26 seconds from `SIGKILL` (`08:42:49Z`) to full backlog reconciliation (`08:43:15Z`).
 
-## What was in flight when Drill 1 died
+## What was actually in flight when killed
 
-When the streaming query exited mid-batch at offsets 68 and 88, Spark had already recorded the offset range in its checkpoint WAL (`checkpoints/offsets/`) or was mid-commit on the micro-batch. Inside `process_stream_batch`, PostgreSQL wraps the `processed_batches` claim, `raw_events` insert (`ON CONFLICT (event_id) DO NOTHING RETURNING`), `scoreboard` increment, and `quarantine` copy inside a single database transaction (`with conn.transaction():`). If the process died before `conn.commit()`, PostgreSQL rolled back the entire transaction—leaving `processed_batches` unclaimed and zero partial rows in `raw_events` or `scoreboard`. On restart from the preserved checkpoint, Spark replayed the uncommitted offset range cleanly; any already-committed batch was skipped immediately by `ON CONFLICT (batch_id) DO NOTHING`.
+- Immediately before `docker compose kill spark`, the pre-kill SQL poll showed batches `0–5` (`955` rows). During the ~1s between that poll and `SIGKILL`, Spark committed batches `6–8` (`+355` rows -> `1,310` total) and wrote both `offsets/6..8` and `commits/6..8`.
+- Any unpicked files (`17..41` already written to `/opt/kloudkart/landing` before the container died) had no offset file written yet. Because `SIGKILL` terminated the container before batch 9 started—or would have rolled back an uncommitted PostgreSQL transaction (`with conn.transaction():`) if killed mid-write—`processed_batches` remained clean at `0..8`.
+- On restart with the preserved checkpoint, Spark read `offsets/8` + `commits/8` and picked up the remaining files as batches `9–11` under the same `run_id=6ce228ff554b`, reconciling to `2,985` raw and scoreboard events with zero gaps and zero duplicates.
 
-## Impact
+## Impact on Nana's numbers
 
-- The raw table was not doubled by replay.
-- The scoreboard stayed at 15,064 events across the replay proof.
-- The backlog aged far beyond 30 seconds.
-- No loss of raw events was found.
-- At the time of final reconciled evidence, 82,123 raw and 82,123 scoreboard events matched exactly.
-- The cold restart did not reset feed or database state.
-- The 30-second target was missed in measured normal and stepped-load runs.
+- **Raw events & scoreboard counts:** Zero rows lost and zero rows double-counted (`2,985 == 2,985`).
+- **Freshness impact:** ~26 seconds of ingestion pause during container restart and backlog drain; no persistent breach once recovered.
 
 ## Contributing factors
 
-- A backlog from a development capture was not representative of a steady feed.
-- The first stream implementation used the wrong text source column name.
-- Per-file landing time was initially not passed into each row.
-- Windows Docker folder listing became slower as the folder grew.
-- Folder listing slowed at 625 and 1,070 files, repeatedly putting the stream behind its 5-second trigger.
-- PostgreSQL transaction and checkpoint overhead became a backlog as micro-batches grew.
+- Spark runs inside a single container (`2 CPUs / 4 GB`), so a container kill halts both stream processing and any in-container generator.
+- An earlier 2026-12-15 attempt showed that starting a second stream without a lock causes `ConcurrentModificationException`; adding `<checkpoint_dir>/.stream.lock` (`fcntl.flock`) now prevents accidental concurrent starts while auto-releasing on `SIGKILL`.
 
 ## What went well
 
-- Transactions committed raw and scoreboard changes together.
-- Reconciliation independently matched raw keys and scoreboards.
-- The alert moved from breach to clear.
-- Replay changed filenames without changing event primary keys.
-- The same checkpoint recovered stream position after Drill 1; batch and event protections prevented count drift.
-- Drill 2 preserved history and rebuilt the changed scoreboard from raw events.
-- The 30-second alert distinguished backlog freshness from normal replay state.
+- Single-transaction PostgreSQL commits kept `processed_batches`, `raw_events`, `scoreboard`, and `quarantine` atomic.
+- Same-checkpoint recovery reused `run_id=6ce228ff554b` and drained the remaining 25 files cleanly without touching `checkpoints/`.
+- `reconcile` verified exact equality across feed, `raw_events`, and `scoreboard`.
 
 ## Follow-up actions
 
-| Action | Owner |
-|---|---|
-| Keep a live checkpoint separate from development captures | Streaming developer |
-| Archive landing files into smaller folders or a mounted volume | Operations |
-| Add automated alert polling every 10 seconds | Operations |
-| Run an uninterrupted load test with a clean checkpoint | Data engineering |
-| Add a daily reconciliation report | Analytics owner |
-| Remove or reduce the folder-growth listing cost before the 30-second target can be certified | Streaming developer |
-| Benchmark the PostgreSQL write transaction separately from Spark | Data engineering |
-| Test and tune a larger alert polling interval without repeated alert spam | Operations |
+| Action | Owner | Target Date |
+|---|---|---|
+| Enforce `.stream.lock` (`fcntl.flock`) check before `SparkSession` startup to block concurrent streams | Streaming engineer | 2026-12-18 (Done) |
+| Run `pipeline.py alert --interval-seconds 10` from an external host scheduler (systemd/cron) rather than inside the Spark container | Operations lead | 2026-12-22 |
+| Archive processed landing CSVs older than 24h to keep directory listings bounded | Operations lead | 2026-12-24 |

@@ -224,7 +224,12 @@ docker compose start
 - [Data findings](data_findings.md)
 - [Latency report](latency_report.md)
 - [Runbook](runbook.md)
-- [Post-mortem](postmortem.md)
+- [Post-mortem (Drill 1)](postmortem.md)
+- [Post-mortem (Drill 2)](postmortem_drill2.md)
 - [Client memo](memo.md)
 - [Improvement](improvement.md)
 - [Architecture decisions](decisions/)
+
+## AI-use disclosure
+
+An AI assistant was used to review code, diagnose alert/checkpoint/timestamp edge cases, and tighten report formatting; all pipeline runs, SQL checks, and engineering decisions were executed and verified locally.

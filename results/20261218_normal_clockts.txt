@@ -1,0 +1,65 @@
+=== Normal Latency Run with clock_timestamp() (2026-12-18T08:46:50Z) ===
+Machine: Spark 2 CPUs / 4 GB (driver 2g), Named volumes: spark_landing_v3 / spark_checkpoints_v3
+NOTICE:  drop cascades to view quarantine_health
+--- Testing duplicate-stream lock while live stream is running ---
+WARNING: Using incubator modules: jdk.incubator.vector
+ERROR: another stream already holds /opt/kloudkart/checkpoints/.stream.lock; refusing concurrent start.
+--- Running 1-minute normal feed (~26 events/s) ---
+cohort   : cohort_1
+landing  : /opt/kloudkart/landing
+duration : 1 min, a batch every 3s
+Ctrl-C to stop.
+
+  events_000002_20261218T084755.csv  (106 rows)
+  events_000003_20261218T084758.csv  (95 rows)
+  events_000004_20261218T084801.csv  (62 rows)
+  events_000005_20261218T084804.csv  (81 rows)
+  events_000006_20261218T084807.csv  (70 rows)
+  events_000007_20261218T084810.csv  (87 rows)
+  events_000008_20261218T084813.csv  (53 rows)
+  events_000009_20261218T084816.csv  (83 rows)
+  events_000010_20261218T084819.csv  (112 rows)
+  events_000011_20261218T084822.csv  (102 rows)
+  events_000012_20261218T084825.csv  (40 rows)
+  events_000013_20261218T084828.csv  (46 rows)
+  events_000014_20261218T084831.csv  (47 rows)
+  events_000015_20261218T084834.csv  (96 rows)
+  events_000016_20261218T084837.csv  (112 rows)
+  events_000017_20261218T084840.csv  (104 rows)
+  events_000018_20261218T084843.csv  (118 rows)
+  events_000019_20261218T084846.csv  (66 rows)
+  events_000020_20261218T084849.csv  (40 rows)
+  events_000021_20261218T084852.csv  (102 rows)
+
+20 file(s), 1622 row(s) written.
+Row counts are per file as written. What reaches your tables is your problem to account for.
+--- Latency Percentiles (clock_timestamp() at end of PG txn) ---
+ raw_events | quarantine_rows | batches | p50_s | p95_s | worst_s 
+------------+-----------------+---------+-------+-------+---------
+       1564 |              48 |      20 | 0.849 | 9.574 |  10.017
+(1 row)
+
+2026-12-18T08:49:10.895711+00:00 freshness=CLEAR landed_to_queryable=0.561s (last_batch=0.561s, pending_files=0, oldest_pending=0.000s) warning=20.0s threshold=30.0s file=events_000021_20261218T084852.csv
+files=20 lines_read=1642 headers=20
+valid_feed_rows=1574 distinct_keys=1564 duplicate_keys=10
+quarantine_feed_rows=48
+  invalid_event_time=1
+  invalid_product_id=12
+  invalid_quantity=12
+  invalid_unit_price=7
+  short_row:11=1
+  short_row:5=2
+  short_row:7=1
+  short_row:9=2
+  too_late:1140m=1
+  too_late:1200m=1
+  too_late:1740m=1
+  too_late:1800m=1
+  too_late:180m=1
+  too_late:660m=2
+  unknown_product_id=3
+raw_events_in_db=1564
+quarantine_in_db=48
+scoreboard_missing_or_short=0
+scoreboard_extra_or_long=0
+RECONCILIATION OK

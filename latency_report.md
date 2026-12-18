@@ -13,8 +13,8 @@ Every landed file's rows must be queryable in PostgreSQL within 30 seconds.
 - Original setup (before): Windows Docker Desktop bind mounts (`./landing`, `./checkpoints`), 5-second trigger, 1 file/trigger (live) or 10 files/trigger (backlog)
 - Improved setup (after): Docker named volumes (`spark_landing_v3`, `spark_checkpoints_v3`), 1-second trigger, 1 file/trigger (normal) and 20 files/trigger (isolated stepped load tests)
 - Landed time: CSV file modification time (`mtime`, UTC)
-- Queryable time: PostgreSQL transaction commit timestamp (`queryable_at`) recorded in `processed_batches` alongside raw and scoreboard writes
-- Alert verification: `pipeline.py alert --threshold-seconds 30 --smtp-host mailpit --smtp-port 1025` checks `max(last_batch_latency, oldest_unprocessed_file_age)` so both slow batches and dead/stalled jobs alert once on transition and clear once recovered
+- Queryable time: PostgreSQL `clock_timestamp()` recorded by the final `UPDATE processed_batches` statement inside the write transaction **after** Python parsing, `COPY staging_raw`, `raw_events` upsert, `scoreboard` upsert, and `quarantine` copy (immediately before `COMMIT`). (Earlier 2026-12-15/17 runs captured `queryable_at` in Python before parsing/commit, which understated latency at high load; all tables below reflect the corrected `clock_timestamp()` runs.)
+- Alert verification: `pipeline.py alert --warning-seconds 20 --threshold-seconds 30 --idle-clear-seconds 60 --smtp-host mailpit --smtp-port 1025` checks `max(recent_batch_lag, oldest_unprocessed_file_age)` so both slow batches and stopped jobs fire once on transition and clear cleanly.
 
 ## Results
 
@@ -24,24 +24,23 @@ Every landed file's rows must be queryable in PostgreSQL within 30 seconds.
 |---|---:|---:|---:|---:|---|---|
 | Clean live normal run (before) | 1 | 30.430 s | 48.101 s | 49.076 s | Bind mounts, 5s trigger, 2 CPU / 4 GB | No |
 | Combined stepped-load run (before) | 1 | 73.619 s | 193.998 s | 206.017 s | Bind mounts, 5s trigger, 2 CPU / 4 GB | No |
-| Named-volume 1s-trigger normal run (after) | 1 | 1.278 s | 10.625 s | 12.436 s | Named volumes, 1s trigger, 2 CPU / 4 GB | Yes |
+| Named-volume 1s-trigger normal run (after, `clock_timestamp()`) | 1 | 0.849 s | 9.574 s | 10.017 s | Named volumes, 1s trigger, 2 CPU / 4 GB | Yes |
 
 ### Isolated stepped load tests (named volumes, 1s trigger, 20 files/trigger, 2 CPUs / 4 GB)
 
-Evidence: `results/20261217_stepped_load_tests.txt` and `results/20261217_stepped_load_tests_high.txt`. Each step ran for 30s in an isolated clean volume and database, followed by a drain window (30s for 30–2000/s; 45s for 4000–8000/s).
+Evidence: `results/20261218_normal_clockts.txt` and `results/20261218_stepped_load_clockts.txt`. Each step ran for 30s in an isolated clean volume and database, followed by a drain window until `RECONCILIATION OK`.
 
 | Requested rate | Achieved rate | Median (p50) | p95 | Worst | Spark CPU / Mem | Postgres CPU / Mem | Target met? |
 |---:|---:|---:|---:|---:|---|---|---|
-| 30/s (~1x normal) | 30/s | 0.882 s | 2.487 s | 3.518 s | 1.95% / 508.2 MiB | 0.02% / 31.6 MiB | Yes |
-| 78/s (3x growth) | 78/s | 0.845 s | 4.169 s | 8.446 s | 1.77% / 553.3 MiB | 0.04% / 32.4 MiB | Yes |
-| 156/s (6x = 3x + flash sale) | 156/s | 0.910 s | 3.023 s | 5.296 s | 11.40% / 574.6 MiB | 8.01% / 34.0 MiB | Yes |
-| 500/s | 500/s | 1.185 s | 4.620 s | 5.752 s | 46.33% / 563.1 MiB | 2.74% / 36.2 MiB | Yes |
-| 1,000/s | 1,000/s | 1.690 s | 4.737 s | 5.036 s | 44.86% / 713.5 MiB | 4.65% / 40.5 MiB | Yes |
-| 2,000/s | 2,000/s | 6.573 s | 10.367 s | 10.716 s | 136.98% / 648.3 MiB | 7.12% / 45.2 MiB | Yes |
-| 4,000/s | 4,000/s | 29.855 s | 48.221 s | 50.217 s | 99.78% / 554.6 MiB | 9.49% / 49.7 MiB | No (breaking point) |
-| 8,000/s | 8,000/s | 34.802 s | 60.282 s | 63.088 s | 81.88% / 692.5 MiB | 13.43% / 64.0 MiB | No |
+| 30/s (~1x normal) | 30/s | 1.729 s | 5.800 s | 6.755 s | 4.86% / 507.3 MiB | 0.01% / 32.5 MiB | Yes |
+| 78/s (3x growth) | 78/s | 1.642 s | 7.003 s | 7.851 s | 3.97% / 539.4 MiB | 0.04% / 32.9 MiB | Yes |
+| 156/s (6x = 3x + flash sale) | 156/s | 1.345 s | 5.062 s | 6.871 s | 5.15% / 760.9 MiB | 0.04% / 33.3 MiB | Yes |
+| 500/s | 500/s | 2.196 s | 6.960 s | 8.134 s | 7.27% / 611.0 MiB | 5.46% / 36.3 MiB | Yes |
+| 1,000/s | 1,000/s | 3.785 s | 6.935 s | 7.372 s | 10.70% / 611.2 MiB | 5.57% / 39.9 MiB | Yes |
+| 2,000/s | 2,000/s | 7.234 s | 10.993 s | 11.343 s | 41.05% / 546.0 MiB | 4.73% / 44.3 MiB | Yes |
+| 4,000/s (breaking point) | 4,000/s | 25.566 s | 45.945 s | 48.827 s | 36.18% / 706.7 MiB | 4.25% / 48.5 MiB | **No** |
 
-At 4,000 events/s (1,486 files in 30s), Spark processed 69 batches (`107,171` of `115,796` distinct keys) across the 75s total run before shutdown, hitting the 30-second freshness breaking point between **2,000 and 4,000 events/s** under `--max-files-per-trigger 20`.
+Every step from 30/s through 4,000/s completed `RECONCILIATION OK` (`115,796` distinct keys ingested at 4,000/s). Freshness stayed comfortably under 30s through **2,000 events/s** (`11.343s` worst) and broke at **4,000 events/s** (`25.566s` median, `45.945s` p95, `48.827s` worst).
 
 ### Freshness alert fire and clear proof
 
@@ -53,14 +52,14 @@ Evidence: `results/20261217_alert_fire_clear.txt` (Mailpit UI/API confirmed 2 de
 
 ## Before / after
 
-| Query / stage | Before (bind mount, 5s trigger) | After (named volume, 1s trigger) | Change |
+| Query / stage | Before (bind mount, 5s trigger) | After (named volume, 1s trigger, `clock_timestamp()`) | Change |
 |---|---:|---:|---|
-| Clean normal median | 30.430 s | 1.278 s | -29.152 s (target met) |
-| Clean normal worst | 49.076 s | 12.436 s | -36.640 s (target met) |
-| Stepped load (up to 2,000/s) | 73.619 s median (combined) | 6.573 s median / 10.716 s worst | Target met through 2,000/s; breaks between 2,000/s and 4,000/s |
+| Clean normal median | 30.430 s | 0.849 s | -29.581 s (target met) |
+| Clean normal worst | 49.076 s | 10.017 s | -39.059 s (target met) |
+| Stepped load (up to 2,000/s) | 73.619 s median (combined) | 7.234 s median / 11.343 s worst | Target met through 2,000/s; breaks at 4,000/s |
 
 ## Caveats
 
 - Windows Docker Desktop bind-mount folder listing was the main bottleneck in the original 5-second-trigger run; named volumes eliminated host-mount listing overhead.
-- At 4,000 and 8,000 events/s, the 45-second post-load drain intentionally stopped before draining 100% of files so the breach and backlog rate could be measured cleanly.
-- All stepped-load tests ran inside the Spark container alongside the stream (`2 CPUs / 4 GB`) so the generator and Spark shared container resources; the generator still hit its full requested rate up to 8,000 events/s.
+- All stepped-load tests ran inside the Spark container alongside the stream (`2 CPUs / 4 GB`), sharing container resources; the generator still hit its full requested rate up to 4,000 events/s.
+- Because `clock_timestamp()` executes as the last SQL statement right before `COMMIT`, it excludes only the sub-millisecond `COMMIT` fsync; it includes all Python CSV parsing, `COPY`, `raw_events` upsert, `scoreboard` upsert, and `quarantine` copy time.

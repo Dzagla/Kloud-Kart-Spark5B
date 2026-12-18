@@ -38,14 +38,16 @@ CREATE INDEX quarantine_reason_idx ON quarantine (reason);
 CREATE INDEX quarantine_source_file_idx ON quarantine (source_file);
 
 CREATE TABLE processed_batches (
-    batch_id BIGINT PRIMARY KEY,
+    run_id TEXT NOT NULL,
+    batch_id BIGINT NOT NULL,
     batch_file TEXT NOT NULL,
     landed_at TIMESTAMPTZ,
     queryable_at TIMESTAMPTZ NOT NULL,
     raw_lines BIGINT NOT NULL,
     valid_rows BIGINT NOT NULL,
     quarantine_rows BIGINT NOT NULL,
-    duplicate_rows BIGINT NOT NULL
+    duplicate_rows BIGINT NOT NULL,
+    PRIMARY KEY (run_id, batch_id)
 );
 
 CREATE TABLE scoreboard (

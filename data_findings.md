@@ -92,6 +92,15 @@ Reconciliation check on the 200-file sample: `15,832` lines read = `193` headers
 - **What I did about it:** Blank `session_id` values are stored as `NULL` in `raw_events` without dropping the event.
 - **Residual risk:** Future session-funnel queries must account for `NULL` sessions.
 
+### F-09: Future-dated event timestamps (defensive check) — Severity: Low
+
+- **What it is:** Events whose `event_time` is far ahead of the file landing time (`> 5` minutes in the future).
+- **How I detected it:** Checked timestamp deltas (`parsed_time - landing_time`) across the 200-file `cohort_1` sample and checked `parse_row` bounds.
+- **Scale:** `0` valid rows in the 200-file sample exceeded `+5 minutes` (only unparseable placeholder strings like `2026-13-45 99:99:99` appeared, which were caught under `F-06`).
+- **Effect on the client's number:** Without an upper bound, a clock-skewed or future-dated row would pass the lateness check (`age < 0`) and create future-minute buckets on the live scoreboard.
+- **What I did about it:** Added a `+5 minute` future-timestamp guard in `jobs/pipeline.py` (`parse_row`), routing anything further ahead to `quarantine` with `future_timestamp:<N>m`.
+- **Residual risk:** Legitimate client clock skew larger than 5 minutes ahead of server landing time would be quarantined.
+
 ## Looked wrong, is not wrong
 
 | Apparent problem | Why it looks wrong | Why it is actually fine |
