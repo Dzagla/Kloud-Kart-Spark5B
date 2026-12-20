@@ -50,5 +50,5 @@
 | Action | Owner | Target Date |
 |---|---|---|
 | Enforce `.stream.lock` (`fcntl.flock`) check before `SparkSession` startup to block concurrent streams | Streaming engineer | 2026-12-18 (Done) |
-| Run `pipeline.py alert --interval-seconds 10` from an external host scheduler (systemd/cron) rather than inside the Spark container (currently still runs inside `spark`) | Operations lead | 2026-12-22 (Open) |
+| Run `pipeline.py alert --interval-seconds 10` from an external host scheduler (systemd/cron) rather than inside the Spark container (currently still runs inside `spark`) | Operations lead | 2026-12-22 (Open; production follow-up, not implemented or verified in this lab) |
 | Archive processed landing CSVs older than 24h to keep directory listings bounded | Operations lead | 2026-12-24 |

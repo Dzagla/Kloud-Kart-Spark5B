@@ -21,7 +21,7 @@
 
 services:
   db:
-    image: postgres:16
+    image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
     container_name: kloudkart_analytics
     environment:
       POSTGRES_DB:       ${POSTGRES_DB:-kloudkart}

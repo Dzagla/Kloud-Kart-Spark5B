@@ -268,4 +268,4 @@ docker compose start
 
 ## AI-use disclosure
 
-An AI assistant was used to review code, diagnose alert/checkpoint/timestamp edge cases, and tighten report formatting; all pipeline runs, SQL checks, and engineering decisions were executed and verified locally.
+An AI assistant helped review code, diagnose alert/checkpoint/timestamp edge cases, improve documentation, and organize evidence; pipeline runs, SQL checks, and engineering decisions were executed and verified locally. AI assistance did not independently perform or attest to runtime measurements.

@@ -13,7 +13,10 @@ Ctrl-C to stop.
   350 batches, 27245 rows, 1,877 events/s so far
   400 batches, 31281 rows, 1,826 events/s so far
 
-achieved 1,762 events/s against a target of 2000, over 19.8s. The achieved rate and written-row count are historical generator diagnostics.
+achieved 1,762 events/s against a target of 2000, over 19.8s. Well short of the target means the generator itself is the bottleneck.
 
 445 file(s), 34906 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
+
+# Annotation added 2026-12-20: The run achieved 1,762 of the requested 2,000 events/s; it did not reach target.
+# Treat this as a historical Drill 1 burst, not as the isolated load-test ceiling reported in the latency report.

@@ -1,0 +1,15 @@
+# Evidence: replay_before.txt | Date: 2026-12-15 | Machine: Host i7-1165G7 31.7GB RAM, Spark container 2 CPUs / 4 GB
+ raw_events 
+------------
+      15064
+(1 row)
+
+ score_rows | score_events 
+------------+--------------
+        266 |        15064
+(1 row)
+
+ quarantine_rows 
+-----------------
+             528
+(1 row)
