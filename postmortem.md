@@ -2,7 +2,7 @@
 
 **Incident Date:** 2026-12-18  
 **Severity:** High availability interruption; zero data loss and zero double-counting  
-**Evidence:** [results/20261218_drill1_real_kill.txt](results/20261218_drill1_real_kill.txt)
+**Evidence:** [results/drills/20261218_drill1_real_kill.txt](results/drills/20261218_drill1_real_kill.txt)
 
 ## Timeline (UTC, 2026-12-18)
 

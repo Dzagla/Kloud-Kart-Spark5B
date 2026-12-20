@@ -2,7 +2,7 @@
 
 **Incident Date:** 2026-12-18  
 **Severity:** Critical silent-skip bug caught in pre-fix reproduction; fixed and verified in switch-over  
-**Evidence:** [results/20261218_drill2_bug_repro.txt](results/20261218_drill2_bug_repro.txt), [results/20261218_drill2_switchover_proof.txt](results/20261218_drill2_switchover_proof.txt)
+**Evidence:** [results/drills/20261218_drill2_bug_repro.txt](results/drills/20261218_drill2_bug_repro.txt), [results/drills/20261218_drill2_switchover_proof.txt](results/drills/20261218_drill2_switchover_proof.txt)
 
 ## Timeline (UTC, 2026-12-18)
 

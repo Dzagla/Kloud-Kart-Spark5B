@@ -118,7 +118,7 @@ Verified on the current alert code in `results/20261218_alert_fire_clear.txt`: w
    ```bash
    docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
    ```
-6. Verify raw and scoreboard counts match source feed distinct keys (`results/20261218_drill1_real_kill.txt`: pre-kill `955`, post-kill `1,310`, recovered `2,985` raw & scoreboard events, `RECONCILIATION OK`).
+6. Verify raw and scoreboard counts match source feed distinct keys (`results/drills/20261218_drill1_real_kill.txt`: pre-kill `955`, post-kill `1,310`, recovered `2,985` raw & scoreboard events, `RECONCILIATION OK`).
 
 When is it safe to delete the checkpoint?
 
@@ -148,4 +148,4 @@ Never for a normal restart or Drill 1. Deleting it resets `run_id` and `batch_id
    docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
    ```
 
-Verified in `results/20261218_drill2_switchover_proof.txt`: `run_id=6ce228ff554b` (`batches 0–11`, `2,985` raw) and `run_id=2833c77e4bc0` (`batches 0–9`, ingesting 5 post-switch files to `3,382` raw & scoreboard events, revenue `179,584.70`, `RECONCILIATION OK`).
+Verified in `results/drills/20261218_drill2_switchover_proof.txt`: `run_id=6ce228ff554b` (`batches 0–11`, `2,985` raw) and `run_id=2833c77e4bc0` (`batches 0–9`, ingesting 5 post-switch files to `3,382` raw & scoreboard events, revenue `179,584.70`, `RECONCILIATION OK`).

@@ -14,7 +14,7 @@ This project implements a live shopper-event pipeline for Module 5B. It reads CS
 - `memo.md`: one-page business summary
 - `improvement.md`: additional quarantine-health improvement
 - `decisions/`: architecture decision records
-- `results/`: replay, reconciliation, alert, and load-test evidence
+- `results/`: replay, reconciliation, alert, and load-test evidence; drill logs are grouped under `results/drills/`
 
 `jobs/pipeline.py` exposes subcommands with separate responsibilities:
 
@@ -191,6 +191,29 @@ The alert threshold, interval, repeat suppression, responsible on-call role, and
 docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py quarantine-health
 ```
 
+## Rehearse operational drills
+
+Run drills only against an isolated lab stack and disposable data: Drill 1 kills the Spark container, and Drill 2 changes the checkpoint and scoreboard state. The runbook contains the complete sequence and recovery checks:
+
+- [Drill 1: mid-batch container kill](runbook.md#drill-1-job-dies-mid-batch)
+- [Drill 2: checkpoint-breaking scoreboard change](runbook.md#drill-2-scoreboard-aggregation-changes)
+
+The key recovery commands are:
+
+```powershell
+# Drill 1: restart Spark and resume using the existing checkpoint
+docker compose up -d spark
+docker compose exec -d spark bash -c "spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 10 > /tmp/stream_recover.log 2>&1"
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
+
+# Drill 2: rebuild the scoreboard, then start with a new checkpoint
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py migrate-scoreboard
+docker compose exec -d spark bash -c "spark-submit /opt/kloudkart/jobs/pipeline.py stream --trigger-seconds 1 --max-files-per-trigger 5 --checkpoint-dir /opt/kloudkart/checkpoints/drill2_new > /tmp/drill2_new.log 2>&1"
+docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py reconcile
+```
+
+For Drill 2, stop the existing stream and preserve its checkpoint before running these commands, as detailed in the runbook. Do not run either drill against a production or otherwise valuable database.
+
 ## Query PostgreSQL
 
 The database is available on the host port configured by `POSTGRES_PORT`, normally `5432`.
@@ -268,4 +291,4 @@ docker compose start
 
 ## AI-use disclosure
 
-An AI assistant helped review code, diagnose alert/checkpoint/timestamp edge cases, improve documentation, and organize evidence; pipeline runs, SQL checks, and engineering decisions were executed and verified locally. AI assistance did not independently perform or attest to runtime measurements.
+AI assistance supported review of `jobs/pipeline.py` and `event_generator.py`, and drafting/review of `data_findings.md`, `latency_report.md`, the architecture decision records, `runbook.md`, both postmortems, `memo.md`, `improvement.md`, and this README. Pipeline runs, SQL checks, measured values, and engineering decisions were executed and verified locally; AI did not independently perform or attest to runtime measurements.

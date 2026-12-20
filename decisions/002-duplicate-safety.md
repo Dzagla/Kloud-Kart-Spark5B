@@ -6,7 +6,7 @@
 
 ## Context
 
-A whole-afternoon re-upload creates new file names containing the same shopper events. Spark `foreachBatch` is also at-least-once. In addition, when a checkpoint-breaking change (Drill 2) starts a new Spark checkpoint directory, Spark resets `batch_id` back to `0`—which collides with old `processed_batches.batch_id` rows if `batch_id` alone is the primary key (reproduced in `results/20261218_drill2_bug_repro.txt`).
+A whole-afternoon re-upload creates new file names containing the same shopper events. Spark `foreachBatch` is also at-least-once. In addition, when a checkpoint-breaking change (Drill 2) starts a new Spark checkpoint directory, Spark resets `batch_id` back to `0`—which collides with old `processed_batches.batch_id` rows if `batch_id` alone is the primary key (reproduced in `results/drills/20261218_drill2_bug_repro.txt`).
 
 ## Decision
 
@@ -24,7 +24,7 @@ Use `event_id` as the stable business primary key on `raw_events`, and `(run_id,
 
 - **How it would work:** Claim `batch_id` globally and enforce `event_id` on `raw_events`.
 - **Why it is attractive:** Works across restarts of the *same* checkpoint.
-- **Why rejected:** Switching to a new checkpoint resets Spark `batch_id` to `0`, causing `ON CONFLICT (batch_id) DO NOTHING` to silently drop new batches (`results/20261218_drill2_bug_repro.txt`).
+- **Why rejected:** Switching to a new checkpoint resets Spark `batch_id` to `0`, causing `ON CONFLICT (batch_id) DO NOTHING` to silently drop new batches (`results/drills/20261218_drill2_bug_repro.txt`).
 
 ### Alternative C: `(run_id, batch_id)` per checkpoint + `event_id` on `raw_events`
 
@@ -34,7 +34,7 @@ Use `event_id` as the stable business primary key on `raw_events`, and `(run_id,
 
 ## Consequences
 
-- **What this buys:** A plain **yes** on re-upload safety for `raw_events` and `scoreboard` across replays, restarts, and checkpoint switch-overs (`results/20261218_drill2_switchover_proof.txt`, `results/20261217_clean_e2e_proof.txt`).
+- **What this buys:** A plain **yes** on re-upload safety for `raw_events` and `scoreboard` across replays, restarts, and checkpoint switch-overs (`results/drills/20261218_drill2_switchover_proof.txt`, `results/20261217_clean_e2e_proof.txt`).
 - **What this costs:** `event_id` must remain unique and stable. Also, **`quarantine` is append-only and is NOT replay-safe**: re-uploading previously seen files re-inserts their malformed/late rows into `quarantine` (528 rows before replay and 6,084 after replay in `results/replay_before.txt` and `results/replay_after.txt`, respectively; 88 -> 183 rows across the Drill 2 switch-over). The brief requires duplicate-safety for raw events and the scoreboard only, so this is acceptable, and `quarantine_health` counts should be interpreted with replays in mind (or filtered with `DISTINCT (source_file, raw_text)` when auditing).
 - **What it costs the client if I am wrong:** Missing or double-counted shopper events.
 - **What would make me revisit this:** Evidence that `event_id` is regenerated across replays, or a requirement to make `quarantine` deduplicated as well.

@@ -51,5 +51,5 @@ scoreboard_extra_or_long=0
 status=RECONCILIATION OK
 
 # Annotation added 2026-12-20: The repeated checkpoint update failures were caused by concurrent stream attempts against one checkpoint; a checkpoint-local `.stream.lock` was added to prevent a second stream from starting.
-# Annotation added 2026-12-20: The 2026-12-18 real-kill recovery in `20261218_drill1_real_kill.txt` verifies recovery with that lock.
+# Annotation added 2026-12-20: The 2026-12-18 real-kill recovery in `results/drills/20261218_drill1_real_kill.txt` verifies recovery with that lock.
 # Annotation added 2026-12-20: Runtime for the recorded setup was image `kloudkart-spark:4.1.3` with Python 3.10.12.
