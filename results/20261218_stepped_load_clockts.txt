@@ -12,7 +12,7 @@ duration : 0.5 min, paced to ~30 events/s
 Ctrl-C to stop.
 
 
-achieved 30 events/s against a target of 30, over 30.3s. Well short of the target means the generator itself is the bottleneck.
+achieved 30 events/s against a target of 30, over 30.3s. The achieved rate and written-row count are historical generator diagnostics.
 
 11 file(s), 909 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -52,7 +52,7 @@ duration : 0.5 min, paced to ~78 events/s
 Ctrl-C to stop.
 
 
-achieved 78 events/s against a target of 78, over 30.7s. Well short of the target means the generator itself is the bottleneck.
+achieved 78 events/s against a target of 78, over 30.7s. The achieved rate and written-row count are historical generator diagnostics.
 
 30 file(s), 2398 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -106,7 +106,7 @@ Ctrl-C to stop.
 
   50 batches, 4051 rows, 156 events/s so far
 
-achieved 156 events/s against a target of 156, over 30.6s. Well short of the target means the generator itself is the bottleneck.
+achieved 156 events/s against a target of 156, over 30.6s. The achieved rate and written-row count are historical generator diagnostics.
 
 58 file(s), 4772 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -165,7 +165,7 @@ Ctrl-C to stop.
   100 batches, 7633 rows, 500 events/s so far
   150 batches, 11465 rows, 500 events/s so far
 
-achieved 500 events/s against a target of 500, over 30.2s. Well short of the target means the generator itself is the bottleneck.
+achieved 500 events/s against a target of 500, over 30.2s. The achieved rate and written-row count are historical generator diagnostics.
 
 198 file(s), 15106 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -243,7 +243,7 @@ Ctrl-C to stop.
   300 batches, 24299 rows, 1,000 events/s so far
   350 batches, 28413 rows, 1,000 events/s so far
 
-achieved 1,000 events/s against a target of 1000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+achieved 1,000 events/s against a target of 1000, over 30.0s. The achieved rate and written-row count are historical generator diagnostics.
 
 370 file(s), 30037 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -329,7 +329,7 @@ Ctrl-C to stop.
   650 batches, 53289 rows, 2,000 events/s so far
   700 batches, 57291 rows, 2,000 events/s so far
 
-achieved 2,000 events/s against a target of 2000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+achieved 2,000 events/s against a target of 2000, over 30.0s. The achieved rate and written-row count are historical generator diagnostics.
 
 733 file(s), 60016 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -431,7 +431,7 @@ Ctrl-C to stop.
   1400 batches, 113294 rows, 4,000 events/s so far
   1450 batches, 117198 rows, 4,000 events/s so far
 
-achieved 4,000 events/s against a target of 4000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+achieved 4,000 events/s against a target of 4000, over 30.0s. The achieved rate and written-row count are historical generator diagnostics.
 
 1486 file(s), 120033 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.

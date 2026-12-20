@@ -9,16 +9,26 @@ This project implements a live shopper-event pipeline for Module 5B. It reads CS
 - `data_findings.md`: feed diagnosis and reconciliation
 - `latency_report.md`: measured freshness results
 - `runbook.md`: operational startup, checks, and incident recovery
-- `postmortem.md`: blameless incident timeline
+- `postmortem.md`: blameless Drill 1 incident timeline
+- `postmortem_drill2.md`: blameless Drill 2 checkpoint-switch timeline
 - `memo.md`: one-page business summary
 - `improvement.md`: additional quarantine-health improvement
 - `decisions/`: architecture decision records
 - `results/`: replay, reconciliation, alert, and load-test evidence
 
+`jobs/pipeline.py` exposes subcommands with separate responsibilities:
+
+- `stream`: reads folder files and writes raw, quarantine, batch, and scoreboard rows.
+- `reconcile`: compares the landing files and their distinct valid event IDs with PostgreSQL.
+- `migrate-scoreboard`: rebuilds scoreboard rows from `raw_events` after a checkpoint-breaking change.
+- `alert`: checks landed-to-queryable lag and optionally sends state-transition email alerts.
+- `quarantine-health`: summarizes quarantine reasons and affected files.
+
 ## Requirements
 
 - Docker with Docker Compose
-- Python 3.9 or newer on the host
+- Python 3.10.12 in the Spark container (`python3 --version`) and Spark 4.1.3 for the recorded runs
+- Docker Engine 29.9.3 and Docker Compose v5.7.1 for the recorded runs
 - 2 CPU and 4 GB memory available for the Spark container
 - Your instructor-provided feed cohort name
 
@@ -31,6 +41,7 @@ Copy-Item .env.example .env
 ```
 
 Set a strong, unique value for both `POSTGRES_PASSWORD` and `PGPASSWORD` in `.env`. Keep `.env` private. It is ignored by Git.
+Rotate both values if an example or old value was ever reused, and never reuse a local password in another environment.
 
 Build and start PostgreSQL and Spark:
 
@@ -57,7 +68,8 @@ Capture a normal feed. When `LANDING_DIR` is a Docker named volume (`spark_landi
 docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort cohort_1 --out /opt/kloudkart/landing --minutes 10
 ```
 
-(If `.env` uses the default bind mount `LANDING_DIR=./landing`, you can also run `python event_generator.py --cohort cohort_1 --out ./landing --minutes 10` on the host.)
+(Use the container command above for the measured named-volume setup; if you deliberately use a host bind mount, keep the `.env` and
+container/host paths paired and use only container-relative paths in evidence.)
 
 Replace `cohort_1` with the cohort assigned to you.
 
@@ -87,6 +99,10 @@ The Spark container reads the landing and checkpoint folders from:
 For the measured setup, set `LANDING_DIR=spark_landing_v3` and
 `CHECKPOINT_DIR=spark_checkpoints_v3` in `.env`. Named volumes avoid the
 Docker Desktop bind-folder listing delay found in the original setup.
+`v1` and `v2` names were earlier bind/named-volume experiments. `v3` is the
+measured configuration: a Docker named volume for landing data and a Docker
+named volume for checkpoints. Do not migrate or copy checkpoint data between
+v1/v2/v3; preserve a checkpoint together with its `.kloudkart_run_id`.
 
 ## Apply the SQL schema
 
@@ -97,6 +113,20 @@ The schema creates:
 - `processed_batches`: batch transaction records
 - `scoreboard`: per-category, per-event-type, per-minute counts and purchase revenue
 - `quarantine_health`: view summarizing quarantined rows by minute, reason class, and affected files
+
+Key column contracts:
+
+| Table | Required / primary key columns | Notes |
+|---|---|---|
+| `raw_events` | `event_id TEXT PRIMARY KEY`; `event_time TIMESTAMPTZ NOT NULL`; `category TEXT NOT NULL`; `event_type TEXT NOT NULL`; `source_file TEXT NOT NULL` | `quantity INTEGER` and `unit_price NUMERIC(12,2)` may be null for non-purchase data. |
+| `quarantine` | `quarantine_id BIGINT PRIMARY KEY`; `raw_text TEXT NOT NULL`; `source_file TEXT NOT NULL`; `reason TEXT NOT NULL` | Append-only; replayed malformed rows are not deduplicated. |
+| `processed_batches` | `(run_id TEXT, batch_id BIGINT) PRIMARY KEY`; `batch_file TEXT NOT NULL`; `queryable_at TIMESTAMPTZ NOT NULL` | One transaction record per stream run and batch. |
+| `scoreboard` | `(category TEXT, event_type TEXT, minute_start TIMESTAMPTZ) PRIMARY KEY`; `event_count BIGINT NOT NULL`; `purchase_revenue NUMERIC(18,2) NOT NULL` | Revenue is GHS. It is the sum of `quantity * unit_price` for purchase rows. |
+
+The 30-minute late-data rule is implemented by rejecting `landing_time - event_time > 30 minutes`.
+More than 30 minutes late is quarantined as `too_late:<age>m`; timestamps more than 5 minutes in the future are
+quarantined as `future_timestamp:<age>m`. Short rows, invalid fields, and unknown products use the reason names
+shown in reconciliation output.
 
 The checkpoint is development state and should not be deleted during a normal restart.
 
@@ -128,7 +158,7 @@ Record counts, replay existing files under new names, process the replay, and re
 ```powershell
 docker compose exec -T db psql -U kloudkart -d kloudkart -c "SELECT count(*) FROM raw_events; SELECT count(*) FROM scoreboard; SELECT count(*) FROM quarantine;"
 
-python event_generator.py --replay ./landing --out ./landing
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --replay /opt/kloudkart/landing --out /opt/kloudkart/landing
 
 docker compose exec -T spark spark-submit /opt/kloudkart/jobs/pipeline.py reconcile
 
@@ -186,17 +216,22 @@ ORDER BY count(*) DESC;
 
 ## Load tests
 
-Run stepped generator tests against a live stream:
+Run stepped generator tests against a live stream. The measured runs in `latency_report.md` used the named volumes, so the generator runs inside the Spark container, and the stream was started with `--trigger-seconds 1 --max-files-per-trigger 20`:
 
 ```powershell
-python event_generator.py --cohort loadtest_30 --out ./landing --rate 30 --minutes 1
-python event_generator.py --cohort loadtest_100 --out ./landing --rate 100 --minutes 1
-python event_generator.py --cohort loadtest_500 --out ./landing --rate 500 --minutes 1
-python event_generator.py --cohort loadtest_1000 --out ./landing --rate 1000 --minutes 1
-python event_generator.py --cohort loadtest_2000 --out ./landing --rate 2000 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_30 --out /opt/kloudkart/landing --rate 30 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_100 --out /opt/kloudkart/landing --rate 100 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_500 --out /opt/kloudkart/landing --rate 500 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_1000 --out /opt/kloudkart/landing --rate 1000 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_2000 --out /opt/kloudkart/landing --rate 2000 --minutes 1
+docker compose exec -T spark python3 /opt/kloudkart/event_generator.py --cohort loadtest_4000 --out /opt/kloudkart/landing --rate 4000 --minutes 1
 ```
 
 Record the requested and achieved rates, landed-to-queryable time, host CPU and RAM, and Spark container CPU and memory for every step.
+Record `RECONCILIATION OK` for each step before retaining it as success evidence. For isolated runs, drain the
+queue and reconcile after each step; do not apply `jobs/tables.sql` destructively between steps because it drops
+the data and the `quarantine_health` view. The 2026-12-18 isolated run is the final pass. Reconciliation failures
+in the earlier 2026-12-17 high-rate file are historical backlog tests and are identified in `results/README.md`.
 
 ## Stop the stack
 
@@ -218,6 +253,7 @@ docker compose start
 - Never put database credentials in code, reports, SQL, or command output.
 - The pipeline reads database credentials from environment variables at runtime.
 - Do not print `.env` or database connection strings in evidence files.
+- Use container-relative or relative paths in evidence. Before submitting, search for `C:\Users\` and remove host usernames or machine-specific absolute paths.
 
 ## Documentation
 

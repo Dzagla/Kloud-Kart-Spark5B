@@ -1,4 +1,7 @@
 === Drill 2 Bug Reproduction (2026-12-18T08:13:34Z) ===
+# This file records a deliberately interrupted switch-over bug reproduction, not passing switch-over evidence.
+# The post-switch stream exited before processing the two post-switch files, so reconciliation was expected to fail
+# until the remediated switch-over procedure was rerun in 20261218_drill2_switchover_proof.txt.
 NOTICE:  drop cascades to view quarantine_health
 cohort   : drill2_pre
 landing  : /opt/kloudkart/landing

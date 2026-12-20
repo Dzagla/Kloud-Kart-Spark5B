@@ -30,12 +30,12 @@ Use `event_id` as the stable business primary key on `raw_events`, and `(run_id,
 
 - **How it would work:** Same-checkpoint restarts reuse the same `run_id` (blocking replayed Spark batches), while a new checkpoint generates a fresh `run_id` (`batch_id=0` never collides, and `raw_events` `ON CONFLICT` deduplicates any re-read files).
 - **Why it is attractive:** Survives intra-file duplicates, re-uploads under new names, same-checkpoint restarts, and new-checkpoint switch-overs.
-- **Why rejected:** None.
+- **Why rejected:** Not rejected: this is the chosen design. Its costs are listed under Consequences.
 
 ## Consequences
 
 - **What this buys:** A plain **yes** on re-upload safety for `raw_events` and `scoreboard` across replays, restarts, and checkpoint switch-overs (`results/20261218_drill2_switchover_proof.txt`, `results/20261217_clean_e2e_proof.txt`).
-- **What this costs:** `event_id` must remain unique and stable. Also, **`quarantine` is append-only and is NOT replay-safe**: re-uploading previously seen files re-inserts their malformed/late rows into `quarantine` (e.g., `528 -> 6,084` rows in `results/replay_after.txt`, and `88 -> 183` rows across the Drill 2 switch-over). The brief requires duplicate-safety for raw events and the scoreboard only, so this is acceptable, and `quarantine_health` counts should be interpreted with replays in mind (or filtered with `DISTINCT (source_file, raw_text)` when auditing).
+- **What this costs:** `event_id` must remain unique and stable. Also, **`quarantine` is append-only and is NOT replay-safe**: re-uploading previously seen files re-inserts their malformed/late rows into `quarantine` (e.g., `528 -> 6,084` rows in `results/replay_after.txt`, from the 2026-12-15 run, and `88 -> 183` rows across the Drill 2 switch-over). The brief requires duplicate-safety for raw events and the scoreboard only, so this is acceptable, and `quarantine_health` counts should be interpreted with replays in mind (or filtered with `DISTINCT (source_file, raw_text)` when auditing).
 - **What it costs the client if I am wrong:** Missing or double-counted shopper events.
 - **What would make me revisit this:** Evidence that `event_id` is regenerated across replays, or a requirement to make `quarantine` deduplicated as well.
 

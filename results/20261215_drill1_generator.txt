@@ -1,6 +1,6 @@
 # Evidence: 20261215_drill1_generator.txt | Date: 2026-12-15 | Machine: Host i7-1165G7 31.7GB RAM, Spark container 2 CPUs / 4 GB
 cohort   : drill1_cohort1
-landing  : C:\Users\DonatusZagla\Desktop\NSS\DE05\Labs\5B\landing
+landing  : /opt/kloudkart/landing
 duration : 1 min, a batch every 3s
 Ctrl-C to stop.
 

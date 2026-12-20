@@ -24,7 +24,7 @@ The shopper feed contains repeated events, invalid quantities, missing or unknow
 ## What I recommend
 
 - **Re-upload risk: No.** Every event carries a unique identifier enforced by the database, and category totals update only for genuinely new events. Re-uploading files under new names will not double-count purchases or scoreboard counts.
-- **System sizing: Oversized for today.** On ordinary hardware (2 processor cores and 4 GB memory), the system handled today's ~26 events/s, tripled growth (~78/s), and a tripled flash sale (~156/s) under 8 seconds worst-case, holding under 30 seconds up to 2,000 events/s before breaking at 4,000/s. Because row parsing still runs in one process, a simpler continuous loader would handle your current and tripled volume with an **estimated ~80–85% less memory** unless you plan to adopt a live message queue or exceed ~2,000 events/s.
+- **System sizing: Oversized for today.** On ordinary hardware (2 processor cores and 4 GB memory), the system handled today's ~26 events/s, tripled growth (~78/s), and a tripled flash sale (~156/s) under 8 seconds worst-case, holding under 30 seconds up to 2,000 events/s before breaking at 4,000/s. Because row parsing still runs in one process, a simpler continuous loader would handle your current and tripled volume with an **estimated ~80–85% less memory** (my estimate from the headroom I observed; I did not build or measure that loader) unless you plan to adopt a live message queue or exceed ~2,000 events/s.
 
 ## What I could not stand behind
 

@@ -24,13 +24,13 @@ Use `foreachBatch` with a single psycopg transaction per Spark micro-batch. Stag
 
 - **How it would work:** Copy batch rows to PostgreSQL staging and run SQL in one transaction.
 - **Why it is attractive:** It reduces driver round trips.
-- **Why rejected:** Not used because psycopg staging plus `COPY` and `ON CONFLICT` already provides the needed guarantee.
+- **Why rejected:** The Spark JDBC writer cannot run `INSERT ... ON CONFLICT ... RETURNING`, so the scoreboard could not be driven from only the genuinely new rows. The batch claim, raw insert and scoreboard update also could not share one transaction.
 
 ### Alternative C: Psycopg staging in one transaction
 
 - **How it would work:** Claim the batch ID, copy valid and quarantine data, insert absent raw events, and update the scoreboard.
 - **Why it is attractive:** Atomic and fast enough for the measured volume.
-- **Why rejected:** None.
+- **Why rejected:** Not rejected: this is the chosen design. Its costs are listed under Consequences.
 
 ## Consequences
 

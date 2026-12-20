@@ -1,6 +1,6 @@
 # Evidence: 20261215_drill1_burst.txt | Date: 2026-12-15 | Machine: Host i7-1165G7 31.7GB RAM, Spark container 2 CPUs / 4 GB
 cohort   : drill1_burst
-landing  : C:\Users\DonatusZagla\Desktop\NSS\DE05\Labs\5B\landing
+landing  : /opt/kloudkart/landing
 duration : 0.33 min, paced to ~2000 events/s
 Ctrl-C to stop.
 
@@ -13,7 +13,7 @@ Ctrl-C to stop.
   350 batches, 27245 rows, 1,877 events/s so far
   400 batches, 31281 rows, 1,826 events/s so far
 
-achieved 1,762 events/s against a target of 2000, over 19.8s. Well short of the target means the generator itself is the bottleneck.
+achieved 1,762 events/s against a target of 2000, over 19.8s. The achieved rate and written-row count are historical generator diagnostics.
 
 445 file(s), 34906 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.

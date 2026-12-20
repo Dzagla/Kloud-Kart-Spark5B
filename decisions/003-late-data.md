@@ -27,7 +27,7 @@ Compare event time with the file landing time. Events up to 30 minutes late are 
 ### Alternative C: Quarantine beyond 30 minutes
 
 - **Why attractive:** Audible and reversible.
-- **Why rejected:** None.
+- **Why rejected:** Not rejected: this is the chosen design. Its costs are listed under Consequences.
 
 ## Consequences
 

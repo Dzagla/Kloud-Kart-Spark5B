@@ -22,5 +22,6 @@ quarantine_in_db=2156
 scoreboard_missing_or_short=0
 scoreboard_extra_or_long=0
 alert status=BREACH for accumulated backlog
+follow-up=operator first checks pending files and the stream process, then restarts or drains the backlog; no data was lost
 stream startup=Streaming started
 stream stopped after startup validation=yes

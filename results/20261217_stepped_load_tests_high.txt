@@ -40,7 +40,7 @@ Ctrl-C to stop.
   1400 batches, 113294 rows, 4,000 events/s so far
   1450 batches, 117198 rows, 4,000 events/s so far
 
-achieved 4,000 events/s against a target of 4000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+achieved 4,000 events/s against a target of 4000, over 30.0s.
 
 1486 file(s), 120033 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -105,6 +105,12 @@ raw_events_in_db=107171
 quarantine_in_db=2833
 scoreboard_missing_or_short=0
 scoreboard_extra_or_long=0
+
+# Interpretation: freshness breached 30 seconds (p95=48.221s, worst=50.217s).
+# Reconciliation gap=8,625 distinct valid feed keys (115,796) minus database raw events (107,171).
+# This was a historical combined-run/backlog test, stopped before the feed volume fully drained;
+# it does not demonstrate duplicate-safe correctness and is not used as final evidence.
+# The final 2026-12-18 isolated run reconciles cleanly at 4,000/s.
 
 ==========================================
 STEP rate=8000 events/s
@@ -175,7 +181,7 @@ Ctrl-C to stop.
   2900 batches, 235440 rows, 8,000 events/s so far
   2950 batches, 239542 rows, 8,000 events/s so far
 
-achieved 8,000 events/s against a target of 8000, over 30.0s. Well short of the target means the generator itself is the bottleneck.
+achieved 8,000 events/s against a target of 8000, over 30.0s.
 
 2956 file(s), 240032 row(s) written.
 Row counts are per file as written. What reaches your tables is your problem to account for.
@@ -241,3 +247,8 @@ raw_events_in_db=111603
 quarantine_in_db=2906
 scoreboard_missing_or_short=0
 scoreboard_extra_or_long=0
+
+# Interpretation: freshness breached 30 seconds (p95=60.282s, worst=63.088s).
+# Reconciliation gap=119,984 distinct valid feed keys (231,587) minus database raw events (111,603).
+# This was a historical combined-run/backlog test, stopped before the feed volume fully drained.
+# Each step reused a destructive `DROP TABLE` setup for this experiment; it is not used as passing evidence.

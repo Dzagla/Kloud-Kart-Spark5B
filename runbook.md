@@ -75,6 +75,7 @@ docker compose exec -T spark python3 /opt/kloudkart/jobs/pipeline.py quarantine-
 3. Run reconciliation (`reconcile`).
 4. Check PostgreSQL for recent `processed_batches` (`SELECT run_id, batch_id, batch_file, queryable_at FROM processed_batches ORDER BY queryable_at DESC LIMIT 10;`).
 5. If the job is stopped or stuck across two checks, verify no duplicate process holds `.stream.lock`, then restart it.
+6. For unattended restart, use a host supervisor or container restart policy plus a post-start check. Do not rely on a second stream process to mask a lock conflict; the supervisor must wait for the first process to exit and release `.stream.lock`, then retry with bounded backoff.
 
 ## Freshness alert
 

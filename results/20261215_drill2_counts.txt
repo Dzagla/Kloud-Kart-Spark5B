@@ -1,4 +1,5 @@
 # Evidence: 20261215_drill2_counts.txt | Date: 2026-12-15 | Machine: Host i7-1165G7 31.7GB RAM, Spark container 2 CPUs / 4 GB
+# Currency: Ghanaian cedi (GHS); purchase_revenue and revenue columns use GHS.
  old_rows | old_events 
 ----------+------------
       467 |      82123
